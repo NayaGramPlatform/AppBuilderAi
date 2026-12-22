@@ -1,0 +1,60 @@
+NG AppBuilder Source-Available Custom License (Version 1.0 — DRAFT)
+
+IMPORTANT LEGAL NOTICE:
+This document is a proposed license template drafted to reflect the project
+owner's stated goals. It has NOT been reviewed or certified by a licensed
+attorney. Before relying on this license for public distribution, commercial
+agreements, or Google Play publication, consult a qualified intellectual
+property lawyer.
+
+This license is NOT an OSI-approved Open Source license.
+
+Copyright (c) 2026 NayaGramPlatform / NG AppBuilder Owner. All rights reserved.
+
+1. Definitions
+   - "Software" means the NG AppBuilder source code, documentation, UI design
+     assets, templates, build-generator modules, and associated files.
+   - "Owner" means the copyright and trademark holder of NG AppBuilder.
+   - "You" means any individual or legal entity exercising permissions under
+     this License.
+
+2. Permitted Uses (Without Separate Commercial Agreement)
+   Subject to compliance with this License, the Owner grants You a limited,
+   non-exclusive, non-transferable, revocable license to:
+   a) View, read, and study the Software source code;
+   b) Run the Software locally for personal, educational, research, or internal
+      non-commercial evaluation purposes;
+   c) Submit bug reports, documentation improvements, and pull requests back to
+      the official NG AppBuilder repository (contributions grant the Owner a
+      perpetual, royalty-free right to use and sublicense those contributions).
+
+3. Restricted Uses (Prior Written Permission Required)
+   You may NOT, without the Owner's prior written Commercial / Dual License:
+   a) Publish, redistribute, or offer a modified or unmodified version of the
+      Software under your own name, brand, or company identity;
+   b) Publish the Software (or derivative app-builder products based on it) on
+      Google Play, Apple App Store, or third-party app stores;
+   c) Monetize the Software or derivatives through paid access, subscriptions,
+      SaaS hosting, white-labeling, or advertising networks including Google
+      AdMob;
+   d) Remove, obscure, or alter copyright, license, or brand attribution
+      notices in the Software;
+   e) Use the "NG AppBuilder" name, logo, icon, or brand identity to imply
+      endorsement, affiliation, or ownership (see TRADEMARK_AND_COPYRIGHT.md).
+
+4. User-Generated Apps
+   Output projects and apps authored solely by an end user using their own
+   HTML, CSS, JavaScript, and media assets inside NG AppBuilder belong to that
+   end user. Rights to any bundled NG AppBuilder starter templates remain
+   subject to this License unless otherwise licensed in writing.
+
+5. Dual Licensing / Commercial & AdMob Authorization
+   Commercial redistribution, white-label publishing, Google Play releases, and
+   advertising/AdMob monetization require a separate signed Commercial License
+   from the Owner. Contact the Owner via the official NG AppBuilder repository
+   to request written authorization.
+
+6. Disclaimer of Warranty & Limitation of Liability
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED. IN NO EVENT SHALL THE OWNER BE LIABLE FOR ANY CLAIM, DAMAGES, OR
+   OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.

@@ -1,0 +1,196 @@
+{
+  "entities": {
+    "AppProject": {
+      "title": "AppProject",
+      "description": "User-authored web/hybrid Android app project stored inside NG AppBuilder.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID matching request.auth.uid."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the Android app (1-60 chars)."
+        },
+        "packageName": {
+          "type": "string",
+          "description": "Android reverse-DNS package identifier (e.g. com.example.myapp)."
+        },
+        "versionName": {
+          "type": "string",
+          "description": "Semantic version name (e.g. 1.0.0)."
+        },
+        "versionCode": {
+          "type": "integer",
+          "description": "Android monotonic integer versionCode."
+        },
+        "framework": {
+          "type": "string",
+          "enum": ["HTML_WEB", "FLUTTER_PLANNED", "REACT_NATIVE_PLANNED"],
+          "description": "Project target runtime framework."
+        },
+        "htmlCode": {
+          "type": "string",
+          "description": "Main HTML entry document."
+        },
+        "cssCode": {
+          "type": "string",
+          "description": "Stylesheet content."
+        },
+        "jsCode": {
+          "type": "string",
+          "description": "JavaScript logic content."
+        },
+        "themeColorHex": {
+          "type": "string",
+          "description": "Primary hex color string (#RRGGBB)."
+        },
+        "orientation": {
+          "type": "string",
+          "enum": ["portrait", "landscape", "sensor"],
+          "description": "Preferred screen orientation."
+        },
+        "jsEnabled": {
+          "type": "boolean",
+          "description": "Whether JavaScript is enabled in the preview and generated WebView."
+        },
+        "zoomEnabled": {
+          "type": "boolean",
+          "description": "Whether pinch-to-zoom is enabled."
+        },
+        "fullscreenEnabled": {
+          "type": "boolean",
+          "description": "Whether fullscreen mode is enabled."
+        },
+        "githubRepo": {
+          "type": "string",
+          "description": "Optional connected GitHub repository in owner/repo format (never stores tokens)."
+        },
+        "githubBranch": {
+          "type": "string",
+          "description": "Active GitHub branch name for pull/push sync (defaults to main)."
+        },
+        "splashColorHex": {
+          "type": "string",
+          "description": "Android splash screen background hex color (#RRGGBB)."
+        },
+        "requestedPermissions": {
+          "type": "string",
+          "description": "Comma-separated allowlisted Android manifest permissions for generated APK/AAB."
+        },
+        "extraFolders": {
+          "type": "string",
+          "description": "Comma-separated project folder layout metadata."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "validated", "exported"],
+          "description": "Current project readiness status."
+        },
+        "iconLabel": {
+          "type": "string",
+          "description": "Short 1-2 character monogram label for the app tile."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "packageName",
+        "versionName",
+        "versionCode",
+        "framework",
+        "htmlCode",
+        "cssCode",
+        "jsCode",
+        "themeColorHex",
+        "orientation",
+        "jsEnabled",
+        "zoomEnabled",
+        "fullscreenEnabled",
+        "githubRepo",
+        "status",
+        "iconLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BuildLog": {
+      "title": "BuildLog",
+      "description": "Validation, export, or GitHub sync diagnostic record for a project.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID matching request.auth.uid."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Parent project document ID."
+        },
+        "buildType": {
+          "type": "string",
+          "enum": ["VALIDATION", "APK_CONFIG", "AAB_CONFIG", "EXPORT_ZIP", "GITHUB_SYNC"],
+          "description": "Category of build or validation operation."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["passed", "warning", "failed"],
+          "description": "Outcome status."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Concise single-line outcome summary."
+        },
+        "logText": {
+          "type": "string",
+          "description": "Detailed diagnostic output text."
+        },
+        "errorCount": {
+          "type": "integer",
+          "description": "Number of errors detected."
+        },
+        "warningCount": {
+          "type": "integer",
+          "description": "Number of warnings detected."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "projectId",
+        "buildType",
+        "status",
+        "summary",
+        "logText",
+        "errorCount",
+        "warningCount",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/AppProject" },
+      "description": "User-owned app builder projects isolated under the authenticated user's UID."
+    },
+    "/users/{userId}/projects/{projectId}/buildLogs/{logId}": {
+      "schema": { "$ref": "#/entities/BuildLog" },
+      "description": "Build validation, export, and GitHub sync logs scoped to a user's project."
+    }
+  }
+}

@@ -1,0 +1,128 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidProject(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.packageName is string && data.packageName.size() >= 3 && data.packageName.size() <= 100 &&
+        data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 30 &&
+        data.versionCode is int && data.versionCode >= 1 && data.versionCode <= 999999 &&
+        data.framework in ['HTML_WEB', 'FLUTTER_PLANNED', 'REACT_NATIVE_PLANNED'] &&
+        data.htmlCode is string && data.htmlCode.size() <= 200000 &&
+        data.cssCode is string && data.cssCode.size() <= 100000 &&
+        data.jsCode is string && data.jsCode.size() <= 100000 &&
+        data.themeColorHex is string && data.themeColorHex.matches('^#[0-9a-fA-F]{6}$') &&
+        data.orientation in ['portrait', 'landscape', 'sensor'] &&
+        data.jsEnabled is bool &&
+        data.zoomEnabled is bool &&
+        data.fullscreenEnabled is bool &&
+        data.githubRepo is string && data.githubRepo.size() <= 120 &&
+        (!('githubBranch' in data) || (data.githubBranch is string && data.githubBranch.size() >= 1 && data.githubBranch.size() <= 80 && data.githubBranch.matches('^[a-zA-Z0-9._/\\-]+$'))) &&
+        (!('splashColorHex' in data) || (data.splashColorHex is string && data.splashColorHex.matches('^#[0-9a-fA-F]{6}$'))) &&
+        (!('requestedPermissions' in data) || (data.requestedPermissions is string && data.requestedPermissions.size() <= 300)) &&
+        (!('extraFolders' in data) || (data.extraFolders is string && data.extraFolders.size() <= 300)) &&
+        data.status in ['draft', 'validated', 'exported'] &&
+        data.iconLabel is string && data.iconLabel.size() >= 1 && data.iconLabel.size() <= 2 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBuildLog(data, userId, projectId) {
+      return data.userId is string && data.userId == userId &&
+        data.projectId is string && data.projectId == projectId &&
+        data.buildType in ['VALIDATION', 'APK_CONFIG', 'AAB_CONFIG', 'EXPORT_ZIP', 'GITHUB_SYNC'] &&
+        data.status in ['passed', 'warning', 'failed'] &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300 &&
+        data.logText is string && data.logText.size() <= 25000 &&
+        data.errorCount is int && data.errorCount >= 0 && data.errorCount <= 1000 &&
+        data.warningCount is int && data.warningCount >= 0 && data.warningCount <= 1000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId}/projects/{projectId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(projectId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(projectId) &&
+        incoming().keys().hasAll([
+          'userId', 'name', 'packageName', 'versionName', 'versionCode',
+          'framework', 'htmlCode', 'cssCode', 'jsCode', 'themeColorHex',
+          'orientation', 'jsEnabled', 'zoomEnabled', 'fullscreenEnabled',
+          'githubRepo', 'status', 'iconLabel', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'name', 'packageName', 'versionName', 'versionCode',
+          'framework', 'htmlCode', 'cssCode', 'jsCode', 'themeColorHex',
+          'orientation', 'jsEnabled', 'zoomEnabled', 'fullscreenEnabled',
+          'githubRepo', 'githubBranch', 'splashColorHex', 'requestedPermissions',
+          'extraFolders', 'status', 'iconLabel', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidProject(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(projectId) &&
+        isValidProject(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'packageName', 'versionName', 'versionCode',
+          'framework', 'htmlCode', 'cssCode', 'jsCode', 'themeColorHex',
+          'orientation', 'jsEnabled', 'zoomEnabled', 'fullscreenEnabled',
+          'githubRepo', 'githubBranch', 'splashColorHex', 'requestedPermissions',
+          'extraFolders', 'status', 'iconLabel', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(projectId);
+
+      match /buildLogs/{logId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(projectId) && isValidId(logId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(projectId) &&
+          isValidId(logId) &&
+          incoming().keys().hasAll([
+            'userId', 'projectId', 'buildType', 'status', 'summary',
+            'logText', 'errorCount', 'warningCount', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'projectId', 'buildType', 'status', 'summary',
+            'logText', 'errorCount', 'warningCount', 'createdAt'
+          ]) &&
+          isValidBuildLog(incoming(), userId, projectId);
+
+        // Build logs are append-only diagnostic records; no mutation allowed
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(logId);
+      }
+    }
+  }
+}
