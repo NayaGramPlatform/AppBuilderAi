@@ -34,6 +34,10 @@ function validProjectPayload(uid, overrides = {}) {
     githubRepo: "NayaGramPlatform/NGAppBuilder",
     githubBranch: "main",
     splashColorHex: "#0F287A",
+    secondaryColorHex: "#0891B2",
+    statusBarColorHex: "#0F287A",
+    navBarColorHex: "#FFFFFF",
+    visualBlocksJson: "[]",
     requestedPermissions: "INTERNET,ACCESS_NETWORK_STATE",
     extraFolders: "assets,pages,components",
     status: "draft",
@@ -139,6 +143,18 @@ test("Rejects cross-user access, ghost fields, immutable mutation, and invalid p
   // Invalid Phase 02 githubBranch rejected
   await assertFails(
     aliceCol.doc("proj_bad_6").set(validProjectPayload(ALICE_UID, { githubBranch: "bad branch name!!" }))
+  );
+  // Invalid Phase 03 secondaryColorHex rejected
+  await assertFails(
+    aliceCol.doc("proj_bad_7").set(validProjectPayload(ALICE_UID, { secondaryColorHex: "cyan" }))
+  );
+  // Invalid Phase 03 statusBarColorHex rejected
+  await assertFails(
+    aliceCol.doc("proj_bad_8").set(validProjectPayload(ALICE_UID, { statusBarColorHex: "#12345" }))
+  );
+  // Invalid Phase 03 navBarColorHex rejected
+  await assertFails(
+    aliceCol.doc("proj_bad_9").set(validProjectPayload(ALICE_UID, { navBarColorHex: "white" }))
   );
 
   await assertSucceeds(aliceCol.doc("proj_imm").set(validProjectPayload(ALICE_UID)));

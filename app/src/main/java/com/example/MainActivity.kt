@@ -162,6 +162,10 @@ private fun NGStudioShell(currentUserId: String) {
     val buildLogsState by viewModel.buildLogsState.collectAsStateWithLifecycle()
     val localAssets by viewModel.localAssets.collectAsStateWithLifecycle()
     val projectFolders by viewModel.projectFolders.collectAsStateWithLifecycle()
+    val brokenReferences by viewModel.brokenReferences.collectAsStateWithLifecycle()
+    val openExtraPath by viewModel.openExtraPath.collectAsStateWithLifecycle()
+    val extraFileContent by viewModel.extraFileContent.collectAsStateWithLifecycle()
+    val autoSaveEnabled by viewModel.autoSaveEnabled.collectAsStateWithLifecycle()
     val buildStages by viewModel.buildStages.collectAsStateWithLifecycle()
     val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
     val isGitHubBusy by viewModel.isGitHubBusy.collectAsStateWithLifecycle()
@@ -340,11 +344,18 @@ private fun NGStudioShell(currentUserId: String) {
                                 StudioDestination.EDITOR -> EditorScreen(
                                     project = draftProject,
                                     selectedFile = editorFileTab,
+                                    openExtraPath = openExtraPath,
+                                    extraFileContent = extraFileContent,
                                     hasUnsavedChanges = hasUnsavedChanges,
+                                    autoSaveEnabled = autoSaveEnabled,
                                     isSaving = isSaving,
                                     localAssets = localAssets,
                                     projectFolders = projectFolders,
+                                    brokenReferences = brokenReferences,
+                                    validationReport = validationReport,
                                     onSelectFile = viewModel::selectEditorFile,
+                                    onOpenExtraFile = viewModel::openExtraFile,
+                                    onCloseExtraFile = viewModel::closeExtraFile,
                                     onUpdateCode = { fileTab, code ->
                                         viewModel.updateDraft { p ->
                                             when (fileTab) {
@@ -355,6 +366,8 @@ private fun NGStudioShell(currentUserId: String) {
                                             }
                                         }
                                     },
+                                    onUpdateExtraCode = viewModel::updateExtraFileContent,
+                                    onToggleAutoSave = viewModel::toggleAutoSave,
                                     onSave = { viewModel.saveActiveProject() },
                                     onRunPreview = {
                                         viewModel.saveActiveProject()
@@ -368,11 +381,15 @@ private fun NGStudioShell(currentUserId: String) {
                                     onCreateProject = { showCreateDialog = true },
                                     onImportCodeUri = viewModel::importCodeFile,
                                     onImportAssetUri = viewModel::importAssetUri,
+                                    onRenameAsset = viewModel::renameAsset,
+                                    onDuplicateAsset = viewModel::duplicateAsset,
                                     onDeleteAsset = viewModel::deleteAsset,
                                     onCreateFolder = viewModel::createProjectFolder,
                                     onCreateFile = viewModel::createProjectFile,
                                     onExportProjectJson = viewModel::exportProjectJson,
-                                    onImportProjectJson = viewModel::importProjectJson
+                                    onImportProjectJson = viewModel::importProjectJson,
+                                    onUpdateVisualBlocks = viewModel::updateVisualBlocks,
+                                    onSyncVisualToCode = viewModel::syncVisualBlocksToCode
                                 )
 
                                 StudioDestination.PREVIEW -> PreviewScreen(

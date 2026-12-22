@@ -194,6 +194,129 @@ class LocalAssetManager(private val context: Context) {
             target.delete()
         }
 
+    suspend fun renameRelativePath(
+        projectId: String,
+        relativePath: String,
+        rawNewName: String
+    ): Result<LocalAsset> = withContext(Dispatchers.IO) {
+        try {
+            val root = projectAssetsDir(projectId).canonicalFile
+            val source = File(root, relativePath).canonicalFile
+            if (!source.path.startsWith(root.path + File.separator) || !source.isFile) {
+                return@withContext Result.failure(IllegalArgumentException("Source file not found."))
+            }
+            val safeNewName = rawNewName.trim()
+                .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                .trimStart('.')
+                .take(64)
+            if (safeNewName.isBlank()) {
+                return@withContext Result.failure(IllegalArgumentException("Enter a valid file name."))
+            }
+            val parent = source.parentFile ?: root
+            val dest = File(parent, safeNewName).canonicalFile
+            if (!dest.path.startsWith(root.path + File.separator)) {
+                return@withContext Result.failure(SecurityException("Unsafe destination path."))
+            }
+            if (dest.exists()) {
+                return@withContext Result.failure(IllegalStateException("A file named '$safeNewName' already exists."))
+            }
+            if (!source.renameTo(dest)) {
+                return@withContext Result.failure(IllegalStateException("Could not rename file."))
+            }
+            val rel = dest.canonicalFile.path.removePrefix(root.path + File.separator)
+            Result.success(
+                LocalAsset(
+                    name = rel,
+                    relativePath = rel,
+                    mimeType = guessMime(dest.name),
+                    sizeBytes = dest.length(),
+                    absolutePath = dest.absolutePath
+                )
+            )
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun duplicateRelativePath(
+        projectId: String,
+        relativePath: String
+    ): Result<LocalAsset> = withContext(Dispatchers.IO) {
+        try {
+            val root = projectAssetsDir(projectId).canonicalFile
+            val source = File(root, relativePath).canonicalFile
+            if (!source.path.startsWith(root.path + File.separator) || !source.isFile) {
+                return@withContext Result.failure(IllegalArgumentException("Source file not found."))
+            }
+            val baseName = source.name.substringBeforeLast('.')
+            val ext = source.name.substringAfterLast('.', "")
+            val parent = source.parentFile ?: root
+            var counter = 1
+            var candidate: File
+            do {
+                val copyName = if (ext.isNotBlank() && source.name.contains('.')) {
+                    "${baseName}_copy${if (counter > 1) "_$counter" else ""}.$ext"
+                } else {
+                    "${baseName}_copy${if (counter > 1) "_$counter" else ""}"
+                }
+                candidate = File(parent, copyName).canonicalFile
+                counter++
+            } while (candidate.exists() && counter < 50)
+            if (!candidate.path.startsWith(root.path + File.separator)) {
+                return@withContext Result.failure(SecurityException("Unsafe duplicate path."))
+            }
+            source.copyTo(candidate, overwrite = false)
+            val rel = candidate.canonicalFile.path.removePrefix(root.path + File.separator)
+            Result.success(
+                LocalAsset(
+                    name = rel,
+                    relativePath = rel,
+                    mimeType = guessMime(candidate.name),
+                    sizeBytes = candidate.length(),
+                    absolutePath = candidate.absolutePath
+                )
+            )
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun readProjectTextFile(projectId: String, relativePath: String): Result<String> =
+        withContext(Dispatchers.IO) {
+            try {
+                val root = projectAssetsDir(projectId).canonicalFile
+                val target = File(root, relativePath).canonicalFile
+                if (!target.path.startsWith(root.path + File.separator) || !target.isFile) {
+                    return@withContext Result.failure(IllegalArgumentException("File not found."))
+                }
+                if (target.length() > 200_000L) {
+                    return@withContext Result.failure(IllegalStateException("File exceeds 200 KB editor limit."))
+                }
+                Result.success(target.readText(Charsets.UTF_8))
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
+    suspend fun writeProjectTextFile(
+        projectId: String,
+        relativePath: String,
+        content: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val root = projectAssetsDir(projectId).canonicalFile
+            val target = File(root, relativePath).canonicalFile
+            if (!target.path.startsWith(root.path + File.separator)) {
+                return@withContext Result.failure(SecurityException("Unsafe file path."))
+            }
+            target.parentFile?.mkdirs()
+            target.writeText(content.take(200_000), Charsets.UTF_8)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun readTextFromUri(uri: Uri): Result<String> = withContext(Dispatchers.IO) {
         try {
             val stream = context.contentResolver.openInputStream(uri)
@@ -236,5 +359,47 @@ class LocalAssetManager(private val context: Context) {
         "css" -> "text/css"
         "html", "htm" -> "text/html"
         else -> "application/octet-stream"
+    }
+
+    companion object {
+        private val ATTR_REF_REGEX = Regex("""(?:src|href)\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+        private val CSS_URL_REGEX = Regex("""url\(\s*["']?([^"')]+)["']?\s*\)""", RegexOption.IGNORE_CASE)
+
+        /**
+         * Scans HTML and CSS for local file references that are missing from project files.
+         */
+        fun detectBrokenReferences(
+            htmlCode: String,
+            cssCode: String,
+            assets: List<LocalAsset>
+        ): List<String> {
+            val available = assets.map { it.relativePath.replace('\\', '/').trimStart('/', '.') }.toMutableSet()
+            available.addAll(listOf("index.html", "styles.css", "app.js"))
+            val refs = buildSet {
+                ATTR_REF_REGEX.findAll(htmlCode).forEach { add(it.groupValues[1].trim()) }
+                CSS_URL_REGEX.findAll(cssCode).forEach { add(it.groupValues[1].trim()) }
+            }
+            return refs.filter { ref ->
+                val lower = ref.lowercase()
+                val isExternalOrSpecial = ref.isBlank() ||
+                    lower.startsWith("http://") ||
+                    lower.startsWith("https://") ||
+                    lower.startsWith("data:") ||
+                    lower.startsWith("mailto:") ||
+                    lower.startsWith("tel:") ||
+                    lower.startsWith("javascript:") ||
+                    lower.startsWith("#") ||
+                    lower.contains("${'$'}{")
+                if (isExternalOrSpecial) {
+                    false
+                } else {
+                    val normalized = ref.substringBefore('?').substringBefore('#')
+                        .replace('\\', '/')
+                        .removePrefix("./")
+                        .trimStart('/')
+                    normalized.isNotBlank() && available.none { it.equals(normalized, ignoreCase = true) }
+                }
+            }.sorted()
+        }
     }
 }

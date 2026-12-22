@@ -254,9 +254,18 @@ fun TemplatesAndSnippetsSheet(
             }
 
             Spacer(Modifier.height(12.dp))
+            var selectedCategory by remember { mutableStateOf("All") }
+            val categories = remember {
+                listOf("All") + TemplateCatalog.templates.map { it.category }.distinct().sorted()
+            }
+            val visibleTemplates = remember(selectedCategory) {
+                if (selectedCategory == "All") TemplateCatalog.templates
+                else TemplateCatalog.templates.filter { it.category == selectedCategory }
+            }
+
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TogglePill(
-                    label = "Templates",
+                    label = "Templates (${TemplateCatalog.templates.size})",
                     selected = !showingSnippets,
                     onClick = { showingSnippets = false }
                 )
@@ -266,7 +275,19 @@ fun TemplatesAndSnippetsSheet(
                     onClick = { showingSnippets = true }
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            if (!showingSnippets) {
+                Spacer(Modifier.height(8.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(categories) { cat ->
+                        androidx.compose.material3.FilterChip(
+                            selected = selectedCategory == cat,
+                            onClick = { selectedCategory = cat },
+                            label = { Text(cat) }
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
 
             LazyColumn(
                 contentPadding = PaddingValues(bottom = 28.dp),
@@ -274,7 +295,7 @@ fun TemplatesAndSnippetsSheet(
                 modifier = Modifier.height(420.dp)
             ) {
                 if (!showingSnippets) {
-                    items(TemplateCatalog.templates, key = { it.id }) { tpl ->
+                    items(visibleTemplates, key = { it.id }) { tpl ->
                         Card(
                             shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),

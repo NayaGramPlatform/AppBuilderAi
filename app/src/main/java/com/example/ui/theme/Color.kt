@@ -60,3 +60,15 @@ val CodeEditorBgDark = Color(0xFF09132B)
 val CodeGutterBgDark = Color(0xFF0D1B3D)
 val CodeGutterText = Color(0xFF64748B)
 val CodeTextPrimary = Color(0xFFE2E8F0)
+
+// Phase 03 Subtle Purple Accent & Syntax Highlighting Palette
+val PurpleAccent = Color(0xFF7C3AED)
+val PurpleAccentLight = Color(0xFFA78BFA)
+val SyntaxKeyword = Color(0xFFC084FC)
+val SyntaxTag = Color(0xFF38BDF8)
+val SyntaxAttr = Color(0xFF67E8F9)
+val SyntaxString = Color(0xFF34D399)
+val SyntaxNumber = Color(0xFFFBBF24)
+val SyntaxComment = Color(0xFF64748B)
+val SyntaxProperty = Color(0xFF93C5FD)
+

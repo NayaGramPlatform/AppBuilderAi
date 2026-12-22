@@ -75,6 +75,22 @@
           "type": "string",
           "description": "Android splash screen background hex color (#RRGGBB)."
         },
+        "secondaryColorHex": {
+          "type": "string",
+          "description": "Secondary brand accent hex color (#RRGGBB)."
+        },
+        "statusBarColorHex": {
+          "type": "string",
+          "description": "Android status bar background hex color (#RRGGBB)."
+        },
+        "navBarColorHex": {
+          "type": "string",
+          "description": "Android navigation bar background hex color (#RRGGBB)."
+        },
+        "visualBlocksJson": {
+          "type": "string",
+          "description": "Serialized JSON array of Visual App Builder blocks."
+        },
         "requestedPermissions": {
           "type": "string",
           "description": "Comma-separated allowlisted Android manifest permissions for generated APK/AAB."

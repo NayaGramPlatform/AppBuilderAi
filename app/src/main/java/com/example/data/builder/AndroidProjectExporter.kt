@@ -17,14 +17,18 @@ import java.util.zip.ZipOutputStream
 object AndroidProjectExporter {
 
     fun serializeProjectJson(project: AppProject): String = JSONObject().apply {
-        put("format", "ng-appbuilder-project-v2")
+        put("format", "ng-appbuilder-project-v3")
         put("name", project.name)
         put("packageName", project.packageName)
         put("versionName", project.versionName)
         put("versionCode", project.versionCode)
         put("framework", project.framework)
         put("themeColorHex", project.themeColorHex)
+        put("secondaryColorHex", project.secondaryColorHex)
         put("splashColorHex", project.splashColorHex)
+        put("statusBarColorHex", project.statusBarColorHex)
+        put("navBarColorHex", project.navBarColorHex)
+        put("visualBlocksJson", project.visualBlocksJson)
         put("orientation", project.orientation)
         put("jsEnabled", project.jsEnabled)
         put("zoomEnabled", project.zoomEnabled)
@@ -52,7 +56,11 @@ object AndroidProjectExporter {
                 versionCode = obj.optLong("versionCode", 1L).coerceIn(1L, 999999L),
                 framework = obj.optString("framework", "HTML_WEB"),
                 themeColorHex = obj.optString("themeColorHex", "#1D4ED8"),
+                secondaryColorHex = obj.optString("secondaryColorHex", "#0891B2"),
                 splashColorHex = obj.optString("splashColorHex", "#0F287A"),
+                statusBarColorHex = obj.optString("statusBarColorHex", "#0F287A"),
+                navBarColorHex = obj.optString("navBarColorHex", "#FFFFFF"),
+                visualBlocksJson = obj.optString("visualBlocksJson", "[]").take(60000),
                 orientation = obj.optString("orientation", "portrait"),
                 jsEnabled = obj.optBoolean("jsEnabled", true),
                 zoomEnabled = obj.optBoolean("zoomEnabled", false),
@@ -79,7 +87,10 @@ object AndroidProjectExporter {
         val packagePath = safePackage.replace('.', '/')
         val safeName = xmlEscape(project.name.ifBlank { "NG App" })
         val safeThemeHex = project.themeColorHex.takeIf { it.matches(Regex("^#[0-9a-fA-F]{6}$")) } ?: "#1D4ED8"
+        val safeSecondaryHex = project.secondaryColorHex.takeIf { it.matches(Regex("^#[0-9a-fA-F]{6}$")) } ?: "#0891B2"
         val safeSplashHex = project.splashColorHex.takeIf { it.matches(Regex("^#[0-9a-fA-F]{6}$")) } ?: "#0F287A"
+        val safeStatusBarHex = project.statusBarColorHex.takeIf { it.matches(Regex("^#[0-9a-fA-F]{6}$")) } ?: safeSplashHex
+        val safeNavBarHex = project.navBarColorHex.takeIf { it.matches(Regex("^#[0-9a-fA-F]{6}$")) } ?: "#FFFFFF"
         val safeBranch = project.githubBranch.trim().replace(Regex("[^a-zA-Z0-9._/-]"), "").ifBlank { "main" }
         val permissions = SupportedAndroidPermissions.parse(project.requestedPermissions).sorted()
         val permissionsXml = permissions.joinToString("\n") {
@@ -94,7 +105,7 @@ object AndroidProjectExporter {
 
         val configJson = JSONObject().apply {
             put("builder", "NG AppBuilder")
-            put("phase", "02")
+            put("phase", "03")
             put("name", project.name)
             put("packageName", safePackage)
             put("versionName", project.versionName)
@@ -102,7 +113,10 @@ object AndroidProjectExporter {
             put("framework", project.framework)
             put("orientation", project.orientation)
             put("themeColorHex", safeThemeHex)
+            put("secondaryColorHex", safeSecondaryHex)
             put("splashColorHex", safeSplashHex)
+            put("statusBarColorHex", safeStatusBarHex)
+            put("navBarColorHex", safeNavBarHex)
             put("permissions", permissions.joinToString(","))
             put("githubBranch", safeBranch)
             put("jsEnabled", project.jsEnabled)
@@ -186,7 +200,8 @@ $permissionsXml
 <resources>
     <style name="Theme.NGGeneratedApp" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@drawable/splash_background</item>
-        <item name="android:statusBarColor">@color/splash_bg</item>
+        <item name="android:statusBarColor">@color/status_bar_bg</item>
+        <item name="android:navigationBarColor">@color/nav_bar_bg</item>
     </style>
 </resources>
         """.trimIndent()
@@ -274,7 +289,10 @@ dependencies {
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="brand_primary">$safeThemeHex</color>
+    <color name="brand_secondary">$safeSecondaryHex</color>
     <color name="splash_bg">$safeSplashHex</color>
+    <color name="status_bar_bg">$safeStatusBarHex</color>
+    <color name="nav_bar_bg">$safeNavBarHex</color>
 </resources>
         """.trimIndent()
 

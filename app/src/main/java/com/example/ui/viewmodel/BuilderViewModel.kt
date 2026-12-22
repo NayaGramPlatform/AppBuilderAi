@@ -9,6 +9,8 @@ import com.example.data.ai.AiAssistantRepository
 import com.example.data.assets.LocalAssetManager
 import com.example.data.builder.AndroidProjectExporter
 import com.example.data.builder.ProjectValidator
+import com.example.data.builder.VisualBlock
+import com.example.data.builder.VisualBuilderEngine
 import com.example.data.core.FrameworkRegistry
 import com.example.data.github.GitHubCommitSummary
 import com.example.data.github.GitHubService
@@ -33,7 +35,9 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -108,6 +112,20 @@ class BuilderViewModel(
 
     private val _projectFolders = MutableStateFlow<List<String>>(listOf("assets", "pages", "components", "css", "js"))
     val projectFolders: StateFlow<List<String>> = _projectFolders.asStateFlow()
+
+    private val _brokenReferences = MutableStateFlow<List<String>>(emptyList())
+    val brokenReferences: StateFlow<List<String>> = _brokenReferences.asStateFlow()
+
+    private val _openExtraPath = MutableStateFlow<String?>(null)
+    val openExtraPath: StateFlow<String?> = _openExtraPath.asStateFlow()
+
+    private val _extraFileContent = MutableStateFlow("")
+    val extraFileContent: StateFlow<String> = _extraFileContent.asStateFlow()
+
+    private val _autoSaveEnabled = MutableStateFlow(true)
+    val autoSaveEnabled: StateFlow<Boolean> = _autoSaveEnabled.asStateFlow()
+
+    private var autoSaveJob: Job? = null
 
     private val _buildStages = MutableStateFlow<List<BuildStage>>(emptyList())
     val buildStages: StateFlow<List<BuildStage>> = _buildStages.asStateFlow()
@@ -203,6 +221,8 @@ class BuilderViewModel(
         _activeProjectId.value = project.id
         _draftProject.value = project
         _hasUnsavedChanges.value = false
+        _openExtraPath.value = null
+        _extraFileContent.value = ""
         _consoleEntries.value = emptyList()
         _validationReport.value = ProjectValidator.validate(project)
         loadAssets(project.id)
@@ -243,7 +263,9 @@ class BuilderViewModel(
     ) {
         viewModelScope.launch {
             _isSaving.value = true
-            val starter = TemplateCatalog.toProject(TemplateCatalog.templates.last()).copy(
+            val blankTemplate = TemplateCatalog.templates.firstOrNull { it.id == "blank_starter" }
+                ?: TemplateCatalog.templates.first()
+            val starter = TemplateCatalog.toProject(blankTemplate).copy(
                 name = name.trim().ifBlank { "My App" }.take(60),
                 packageName = packageName.trim().lowercase().ifBlank { "com.ngappbuilder.myapp" },
                 themeColorHex = themeColorHex.trim().ifBlank { "#1D4ED8" }
@@ -255,6 +277,7 @@ class BuilderViewModel(
                 _activeProjectId.value = newId
                 _draftProject.value = created
                 _hasUnsavedChanges.value = false
+                _openExtraPath.value = null
                 _validationReport.value = ProjectValidator.validate(created)
                 loadAssets(newId)
                 _currentTab.value = StudioDestination.EDITOR
@@ -267,8 +290,67 @@ class BuilderViewModel(
 
     fun updateDraft(transform: (AppProject) -> AppProject) {
         val current = _draftProject.value ?: return
-        _draftProject.value = transform(current)
+        val updated = transform(current)
+        _draftProject.value = updated
         _hasUnsavedChanges.value = true
+        _brokenReferences.value = LocalAssetManager.detectBrokenReferences(
+            updated.htmlCode, updated.cssCode, _localAssets.value
+        )
+        scheduleAutoSave()
+    }
+
+    fun toggleAutoSave(enabled: Boolean) {
+        _autoSaveEnabled.value = enabled
+        if (!enabled) autoSaveJob?.cancel()
+    }
+
+    private fun scheduleAutoSave() {
+        if (!_autoSaveEnabled.value) return
+        val projectId = _activeProjectId.value ?: return
+        if (projectId.isBlank()) return
+        autoSaveJob?.cancel()
+        autoSaveJob = viewModelScope.launch {
+            delay(2000L)
+            if (_openExtraPath.value != null) {
+                val path = _openExtraPath.value ?: return@launch
+                assetManager.writeProjectTextFile(projectId, path, _extraFileContent.value)
+            }
+            if (_hasUnsavedChanges.value) {
+                val project = _draftProject.value ?: return@launch
+                if (project.id.isNotBlank()) {
+                    _isSaving.value = true
+                    projectRepository.updateProject(project).onSuccess {
+                        _hasUnsavedChanges.value = false
+                        _validationReport.value = ProjectValidator.validate(project, _consoleEntries.value)
+                    }
+                    _isSaving.value = false
+                }
+            }
+        }
+    }
+
+    fun updateVisualBlocks(blocks: List<VisualBlock>) {
+        updateDraft { it.copy(visualBlocksJson = VisualBuilderEngine.toJson(blocks)) }
+    }
+
+    fun syncVisualBlocksToCode(blocks: List<VisualBlock>) {
+        val current = _draftProject.value ?: return
+        val generated = VisualBuilderEngine.generateHtmlAndCss(
+            blocks = blocks,
+            appName = current.name,
+            primaryHex = current.themeColorHex,
+            secondaryHex = current.secondaryColorHex
+        )
+        _openExtraPath.value = null
+        _editorFileTab.value = EditorFileTab.HTML
+        updateDraft {
+            it.copy(
+                htmlCode = generated.htmlCode,
+                cssCode = generated.cssCode,
+                visualBlocksJson = VisualBuilderEngine.toJson(blocks)
+            )
+        }
+        showMessage("Visual design synced to index.html & styles.css!")
     }
 
     fun insertSnippet(snippet: UiComponentSnippet) {
@@ -307,15 +389,20 @@ class BuilderViewModel(
     fun saveActiveProject(onSaved: (() -> Unit)? = null) {
         val project = _draftProject.value ?: return
         if (project.id.isBlank()) return
+        autoSaveJob?.cancel()
         viewModelScope.launch {
             _isSaving.value = true
+            val extraPath = _openExtraPath.value
+            if (extraPath != null) {
+                assetManager.writeProjectTextFile(project.id, extraPath, _extraFileContent.value)
+            }
             val result = projectRepository.updateProject(project)
             _isSaving.value = false
             result.onSuccess {
                 _hasUnsavedChanges.value = false
                 _validationReport.value = ProjectValidator.validate(project, _consoleEntries.value)
                 _previewReloadKey.value += 1
-                showMessage("Saved '${project.name}' to cloud.")
+                showMessage(if (extraPath != null) "Saved '${extraPath}' & project." else "Saved '${project.name}' to cloud.")
                 onSaved?.invoke()
             }.onFailure { err ->
                 showMessage(err.localizedMessage ?: "Failed to save project.")
@@ -479,7 +566,72 @@ class BuilderViewModel(
     fun loadAssets(projectId: String) {
         viewModelScope.launch {
             _projectFolders.value = assetManager.listProjectFolders(projectId)
-            _localAssets.value = assetManager.listAllProjectFiles(projectId)
+            val files = assetManager.listAllProjectFiles(projectId)
+            _localAssets.value = files
+            val project = _draftProject.value
+            _brokenReferences.value = if (project != null) {
+                LocalAssetManager.detectBrokenReferences(project.htmlCode, project.cssCode, files)
+            } else {
+                emptyList()
+            }
+        }
+    }
+
+    fun openExtraFile(asset: LocalAsset) {
+        val projectId = _activeProjectId.value ?: return
+        viewModelScope.launch {
+            assetManager.readProjectTextFile(projectId, asset.relativePath)
+                .onSuccess { text ->
+                    _openExtraPath.value = asset.relativePath
+                    _extraFileContent.value = text
+                }
+                .onFailure { err -> showMessage(err.message ?: "Could not open file.") }
+        }
+    }
+
+    fun closeExtraFile() {
+        val projectId = _activeProjectId.value
+        val path = _openExtraPath.value
+        if (projectId != null && path != null) {
+            viewModelScope.launch {
+                assetManager.writeProjectTextFile(projectId, path, _extraFileContent.value)
+                loadAssets(projectId)
+            }
+        }
+        _openExtraPath.value = null
+        _extraFileContent.value = ""
+    }
+
+    fun updateExtraFileContent(content: String) {
+        _extraFileContent.value = content
+        _hasUnsavedChanges.value = true
+        scheduleAutoSave()
+    }
+
+    fun renameAsset(asset: LocalAsset, newName: String) {
+        val projectId = _activeProjectId.value ?: return
+        viewModelScope.launch {
+            assetManager.renameRelativePath(projectId, asset.relativePath, newName)
+                .onSuccess { renamed ->
+                    if (_openExtraPath.value == asset.relativePath) {
+                        _openExtraPath.value = renamed.relativePath
+                    }
+                    loadAssets(projectId)
+                    showMessage("Renamed to '${renamed.relativePath}'.")
+                }
+                .onFailure { err -> showMessage(err.message ?: "Rename failed.") }
+        }
+    }
+
+    fun duplicateAsset(asset: LocalAsset) {
+        val projectId = _activeProjectId.value ?: return
+        viewModelScope.launch {
+            assetManager.duplicateRelativePath(projectId, asset.relativePath)
+                .onSuccess { copy ->
+                    loadAssets(projectId)
+                    showMessage("Created copy '${copy.relativePath}'.")
+                }
+                .onFailure { err -> showMessage(err.message ?: "Duplicate failed.") }
         }
     }
 
@@ -528,6 +680,10 @@ class BuilderViewModel(
         val projectId = _activeProjectId.value ?: return
         viewModelScope.launch {
             assetManager.deleteRelativePath(projectId, asset.relativePath)
+            if (_openExtraPath.value == asset.relativePath) {
+                _openExtraPath.value = null
+                _extraFileContent.value = ""
+            }
             loadAssets(projectId)
             showMessage("Removed '${asset.relativePath}'.")
         }

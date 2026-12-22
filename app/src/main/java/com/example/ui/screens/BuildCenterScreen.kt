@@ -210,13 +210,22 @@ fun BuildCenterScreen(
                             }
                         }
 
-                        OutlinedTextField(
-                            value = project.name,
-                            onValueChange = { v -> onUpdateProject { it.copy(name = v.take(60)) } },
-                            label = { Text("App Name") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedTextField(
+                                value = project.name,
+                                onValueChange = { v -> onUpdateProject { it.copy(name = v.take(60)) } },
+                                label = { Text("App Name") },
+                                singleLine = true,
+                                modifier = Modifier.weight(2f)
+                            )
+                            OutlinedTextField(
+                                value = project.iconLabel,
+                                onValueChange = { v -> onUpdateProject { it.copy(iconLabel = v.filter { c -> c.isLetterOrDigit() }.uppercase().take(2)) } },
+                                label = { Text("Icon") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                         OutlinedTextField(
                             value = project.packageName,
                             onValueChange = { v -> onUpdateProject { it.copy(packageName = v.take(100)) } },
@@ -247,17 +256,50 @@ fun BuildCenterScreen(
                             OutlinedTextField(
                                 value = project.themeColorHex,
                                 onValueChange = { v -> onUpdateProject { it.copy(themeColorHex = v.take(7)) } },
-                                label = { Text("Theme (#RRGGBB)") },
+                                label = { Text("Primary (#HEX)") },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )
                             OutlinedTextField(
+                                value = project.secondaryColorHex,
+                                onValueChange = { v -> onUpdateProject { it.copy(secondaryColorHex = v.take(7)) } },
+                                label = { Text("Secondary (#HEX)") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f).testTag("secondary_color_input")
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedTextField(
                                 value = project.splashColorHex,
                                 onValueChange = { v -> onUpdateProject { it.copy(splashColorHex = v.take(7)) } },
-                                label = { Text("Splash (#RRGGBB)") },
+                                label = { Text("Splash (#HEX)") },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f).testTag("splash_color_input")
                             )
+                            OutlinedTextField(
+                                value = project.statusBarColorHex,
+                                onValueChange = { v -> onUpdateProject { it.copy(statusBarColorHex = v.take(7)) } },
+                                label = { Text("Status Bar") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f).testTag("statusbar_color_input")
+                            )
+                        }
+                        OutlinedTextField(
+                            value = project.navBarColorHex,
+                            onValueChange = { v -> onUpdateProject { it.copy(navBarColorHex = v.take(7)) } },
+                            label = { Text("Navigation Bar Color (#RRGGBB)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().testTag("navbar_color_input")
+                        )
+                        Text("Screen Orientation", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("portrait" to "Portrait", "landscape" to "Landscape", "sensor" to "Auto").forEach { (id, label) ->
+                                androidx.compose.material3.FilterChip(
+                                    selected = project.orientation == id,
+                                    onClick = { onUpdateProject { it.copy(orientation = id) } },
+                                    label = { Text(label) }
+                                )
+                            }
                         }
                         SettingSwitchRow(
                             label = "Enable JavaScript Runtime",

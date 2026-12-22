@@ -46,6 +46,10 @@ service cloud.firestore {
         data.githubRepo is string && data.githubRepo.size() <= 120 &&
         (!('githubBranch' in data) || (data.githubBranch is string && data.githubBranch.size() >= 1 && data.githubBranch.size() <= 80 && data.githubBranch.matches('^[a-zA-Z0-9._/\\-]+$'))) &&
         (!('splashColorHex' in data) || (data.splashColorHex is string && data.splashColorHex.matches('^#[0-9a-fA-F]{6}$'))) &&
+        (!('secondaryColorHex' in data) || (data.secondaryColorHex is string && data.secondaryColorHex.matches('^#[0-9a-fA-F]{6}$'))) &&
+        (!('statusBarColorHex' in data) || (data.statusBarColorHex is string && data.statusBarColorHex.matches('^#[0-9a-fA-F]{6}$'))) &&
+        (!('navBarColorHex' in data) || (data.navBarColorHex is string && data.navBarColorHex.matches('^#[0-9a-fA-F]{6}$'))) &&
+        (!('visualBlocksJson' in data) || (data.visualBlocksJson is string && data.visualBlocksJson.size() <= 60000)) &&
         (!('requestedPermissions' in data) || (data.requestedPermissions is string && data.requestedPermissions.size() <= 300)) &&
         (!('extraFolders' in data) || (data.extraFolders is string && data.extraFolders.size() <= 300)) &&
         data.status in ['draft', 'validated', 'exported'] &&
@@ -82,8 +86,10 @@ service cloud.firestore {
           'userId', 'name', 'packageName', 'versionName', 'versionCode',
           'framework', 'htmlCode', 'cssCode', 'jsCode', 'themeColorHex',
           'orientation', 'jsEnabled', 'zoomEnabled', 'fullscreenEnabled',
-          'githubRepo', 'githubBranch', 'splashColorHex', 'requestedPermissions',
-          'extraFolders', 'status', 'iconLabel', 'createdAt', 'updatedAt'
+          'githubRepo', 'githubBranch', 'splashColorHex', 'secondaryColorHex',
+          'statusBarColorHex', 'navBarColorHex', 'visualBlocksJson',
+          'requestedPermissions', 'extraFolders', 'status', 'iconLabel',
+          'createdAt', 'updatedAt'
         ]) &&
         isValidProject(incoming(), userId);
 
@@ -96,8 +102,10 @@ service cloud.firestore {
           'name', 'packageName', 'versionName', 'versionCode',
           'framework', 'htmlCode', 'cssCode', 'jsCode', 'themeColorHex',
           'orientation', 'jsEnabled', 'zoomEnabled', 'fullscreenEnabled',
-          'githubRepo', 'githubBranch', 'splashColorHex', 'requestedPermissions',
-          'extraFolders', 'status', 'iconLabel', 'updatedAt'
+          'githubRepo', 'githubBranch', 'splashColorHex', 'secondaryColorHex',
+          'statusBarColorHex', 'navBarColorHex', 'visualBlocksJson',
+          'requestedPermissions', 'extraFolders', 'status', 'iconLabel',
+          'updatedAt'
         ]);
 
       allow delete: if isOwner(userId) && isValidId(projectId);

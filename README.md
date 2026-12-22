@@ -6,7 +6,7 @@
 
 ---
 
-## Architecture Overview (Phase 02)
+## Architecture Overview (Phase 03)
 
 NG AppBuilder separates responsibilities cleanly so new runtime engines (Flutter, React Native) and dedicated cloud build servers can be plugged in without rewriting the studio UI:
 
@@ -15,35 +15,36 @@ app/src/main/java/com/example/
 ├── firebase/            # App Check initialization & structured Firestore error logging
 ├── data/
 │   ├── core/            # Extensible FrameworkAdapter interface & FrameworkRegistry
+│   ├── editor/          # CodeEditorEngine (syntax highlight, format, auto-close, find/replace, undo/redo)
 │   ├── model/           # Firestore-aligned data models & sealed UI states
 │   ├── repository/      # User-isolated Firestore CRUD (projects & build logs)
-│   ├── assets/          # Zero-permission app-private File & Folder Manager (path-confined)
-│   ├── builder/         # ProjectValidator & Android Gradle + GitHub Actions ZIP Exporter
+│   ├── assets/          # Path-confined File & Folder Manager + broken reference detector
+│   ├── builder/         # ProjectValidator, VisualBuilderEngine & Android Gradle ZIP Exporter
 │   ├── github/          # Retrofit GitHub API (repo create, branches, pull/push, history)
 │   ├── security/        # Android Keystore AES-256-GCM local token vault
-│   ├── templates/       # Starter app templates, UI blocks & roadmap definitions
+│   ├── templates/       # 11+ ready-made responsive templates, UI blocks & roadmap
 │   └── ai/              # Firebase AI Logic (Gemini) streaming error & code assistant
 └── ui/
-    ├── theme/           # Royal Blue, White, Cyan & Emerald M3 design system + bundled fonts
+    ├── theme/           # Royal Blue, Cyan, White, Emerald & subtle Purple M3 design system
     ├── auth/            # Google Sign-In via Jetpack Credential Manager
-    ├── components/      # Reusable modal sheets (New Project, Templates, Roadmap, GitHub)
-    ├── screens/         # Dashboard, Editor/File Manager, Sandboxed Preview, Build Center, AI Help
-    └── viewmodel/       # Lifecycle-aware BuilderViewModel scoped per authenticated UID
+    ├── components/      # VisualBuilderPane, FileManagerPane, New Project, Templates, Roadmap
+    ├── screens/         # Dashboard, Code/Visual/Files Editor, Sandboxed Preview, Build Center, AI Help
+    └── viewmodel/       # Lifecycle-aware BuilderViewModel with debounced Auto-Save
 ```
 
 ---
 
-## Phase 01 & Phase 02 Capabilities
+## Phase 01, Phase 02 & Phase 03 Capabilities
 
 | Area | Implemented Features |
 | :--- | :--- |
-| **Core Architecture** | Pluggable `FrameworkAdapter` registry (`HTML_WEB` active; `FLUTTER_PLANNED` & `REACT_NATIVE_PLANNED` adapters ready for future engines). |
-| **Project Management** | Create, edit, duplicate, delete, cloud sync (Firestore), standalone `.json` project export/import, app name, package name, version name/code, splash color, orientation, and theme accent. |
-| **File & Folder Manager** | App-private project folders (`pages`, `css`, `js`, `assets`, `components`), create/delete custom files & folders, zero-permission Photo Picker & SAF document import. |
-| **Live Preview** | Hardened sandboxed `WebView` (`allowFileAccess = false`, `allowContentAccess = false`, URL filtering), Mobile/Tablet/Full viewport switcher, real JS console capture. |
-| **GitHub Integration** | Connect with encrypted on-device PAT (or AI Studio's official GitHub panel), create repositories, list/create branches, import/pull by branch, commit & push with custom commit messages, and inspect commit history. |
-| **Android Build Config** | App Icon label & color, Splash Screen theme XML generation, Android Permissions selector (with Play Policy warnings on sensitive permissions), multi-step static validation & audit report, and real Gradle Kotlin DSL ZIP + `.github/workflows/build-android.yml` generator. |
-| **AI Smart Assistant** | Project-aware Gemini streaming assistant via Firebase AI Logic with automatic failover (no client-side API key required), supporting Bengali and English error explanations. |
+| **Advanced Code Editor** | HTML/CSS/JS/JSON syntax highlighting, auto-indentation & formatter, auto-closing brackets/quotes/HTML tags, line numbers, Search & Replace (match case + replace all), Undo/Redo stack, Copy/Cut/Paste, multiple file tabs (including custom project files), Auto-Save toggle (debounced) & Manual Save, quick symbol bar, autocomplete suggestion chips, and live error/warning indicators. |
+| **Live Preview System** | Strictly sandboxed `WebView` (`allowFileAccess = false`, `allowContentAccess = false`, mixed content disabled, no JS bridge), **Mobile / Tablet / Desktop / Full** viewports, fullscreen overlay toggle, Auto-Update toggle, manual refresh, and live JS error console. |
+| **Visual App Builder** | Component palette (`Navigation`, `Text`, `Button`, `Image`, `Input`, `Card`, `Container`), reorderable canvas (move up/down, duplicate, delete), live styled preview, **Properties Panel** (text, colors, font size, border width, corner radius, shadow, padding, alignment), persisted JSON state, and one-tap **Sync Code** directly into `index.html` & `styles.css`. |
+| **Project File Manager** | Create folders & text files, open extra `.html/.css/.js/.json` files directly inside the Code Editor, rename, duplicate, delete **with confirmation dialog**, zero-permission Photo Picker & file upload, JSON backup export/import, and automatic **broken local file reference detection**. |
+| **Ready-Made Templates** | All 11 requested templates (+ bonus Daily Task & Focus): Blank HTML Project, Business Website, Portfolio Website, Educational App, Islamic Learning App, News & Blog App, E-commerce UI Template, Calculator App, Notes App, Quiz App, and Dashboard Template — filterable by category. |
+| **App Customization** | App Name, Icon Label, Package Name, Version Name/Code, Primary/Secondary/Splash/Status Bar/Navigation Bar hex colors, Screen Orientation (`portrait`/`landscape`/`sensor`), Android permissions selector, and exported `colors.xml` + `themes.xml` + `ng-appbuilder.json`. |
+| **GitHub CI/CD & AI** | Encrypted on-device PAT, repo/branch management, commit history, AI debugging assistant (Firebase AI Logic Gemini, Bengali & English), and resilient `.github/workflows/build-ng-appbuilder.yml` that detects `./gradlew` or falls back cleanly to system Gradle `9.3.1` when wrapper binaries are absent. |
 
 ---
 
@@ -53,11 +54,11 @@ Native binary compilation (`.apk` / `.aab`) **does not run directly inside the A
 
 - **Working Now:**
   - Real static code & Android manifest validation with detailed error/warning logs.
-  - Real export of a complete, Android Studio-compatible Gradle Kotlin DSL project ZIP (`MainActivity.kt`, `AndroidManifest.xml`, `themes.xml`, `splash_background.xml`, permissions, assets, and bundled HTML/CSS/JS).
+  - Real export of a complete, Android Studio-compatible Gradle Kotlin DSL project ZIP (`MainActivity.kt`, `AndroidManifest.xml`, `colors.xml`, `themes.xml`, `splash_background.xml`, permissions, assets, and bundled HTML/CSS/JS).
   - Automated `.github/workflows/build-android.yml` generation so pushing to GitHub triggers real `assembleDebug` (APK) and `bundleRelease` (AAB) artifacts on GitHub Actions runners.
 - **Required for Dedicated In-Platform Cloud Builds (Future Backend Phase):**
   - Containerized build server (Docker/Kubernetes with strict CPU, memory, network, and timeout isolation per build job).
-  - Pre-installed JDK 17, Android SDK Command-Line Tools, Build-Tools, and Gradle cache.
+  - Pre-installed JDK 17/21, Android SDK Command-Line Tools, Build-Tools, and Gradle cache.
   - Authenticated job queue, signed artifact storage (release keystore vault), and webhook streaming back to the mobile studio.
 
 ---
@@ -67,6 +68,7 @@ Native binary compilation (`.apk` / `.aab`) **does not run directly inside the A
 - Optional user-supplied GitHub tokens are encrypted locally with **Android Keystore (AES-256-GCM)** and are never written to Firestore or logs.
 - User data is strictly isolated per Google account via Firestore Security Rules (`users/{userId}/projects/...`).
 - Local project file operations enforce canonical path confinement to block directory traversal.
+- Live Preview WebView runs in a strict sandbox with zero access to platform secrets, tokens, or private files.
 - `android:allowBackup="false"` prevents unintended cloud backup of local app-private files.
 - **Important:** Never commit or paste personal access tokens into chat or source files. If a token was ever shared, revoke and rotate it immediately in GitHub Settings.
 
@@ -76,3 +78,4 @@ Native binary compilation (`.apk` / `.aab`) **does not run directly inside the A
 - Firestore Security Rules unit tests: `FIRESTORE_EMULATOR_HOST="127.0.0.1:8085" node --test firestore.test.js`
 - Android Unit Tests: `./gradlew :app:testDebugUnitTest`
 - Build Verification: `compile_applet` / `./gradlew :app:assembleDebug`
+

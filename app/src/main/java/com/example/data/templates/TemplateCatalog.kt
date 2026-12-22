@@ -38,7 +38,7 @@ object TemplateCatalog {
     val templates: List<AppTemplate> = listOf(
         AppTemplate(
             id = "nayashop_store",
-            title = "NayaShop Storefront",
+            title = "E-commerce UI Template",
             category = "E-Commerce",
             description = "Modern mobile shop with product cards, live cart drawer, and instant checkout badge.",
             iconLabel = "NS",
@@ -261,10 +261,10 @@ console.log("NayaShop ready");
         ),
         AppTemplate(
             id = "creative_portfolio",
-            title = "Creator Dashboard",
-            category = "Portfolio",
+            title = "Dashboard Template",
+            category = "Dashboard",
             description = "Sleek KPI metrics, interactive project filter tabs, and responsive analytics bars.",
-            iconLabel = "CD",
+            iconLabel = "DB",
             themeColorHex = "#0891B2",
             thumbnailRes = R.drawable.img_tpl_portfolio,
             htmlCode = """
@@ -485,10 +485,10 @@ render();
         ),
         AppTemplate(
             id = "blank_starter",
-            title = "Blank Web App",
+            title = "Blank HTML Project",
             category = "Starter",
             description = "Clean responsive HTML5, CSS3, and ES6 scaffold ready for pasting your own code.",
-            iconLabel = "WB",
+            iconLabel = "BH",
             themeColorHex = "#0F287A",
             thumbnailRes = null,
             htmlCode = """
@@ -558,7 +558,7 @@ document.getElementById("helloBtn").addEventListener("click", () => {
 });
             """.trimIndent()
         )
-    )
+    ) + TemplateCatalogExtra.phase03Templates
 
     val snippets: List<UiComponentSnippet> = listOf(
         UiComponentSnippet(

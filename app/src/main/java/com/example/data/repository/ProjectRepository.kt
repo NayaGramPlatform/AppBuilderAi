@@ -61,8 +61,8 @@ class ProjectRepository(private val db: FirebaseFirestore) {
         }
     }
 
-    private fun sanitizeHex(hex: String): String =
-        if (HEX_COLOR_REGEX.matches(hex.trim())) hex.trim().uppercase() else "#1D4ED8"
+    private fun sanitizeHex(hex: String, fallback: String = "#1D4ED8"): String =
+        if (HEX_COLOR_REGEX.matches(hex.trim())) hex.trim().uppercase() else fallback
 
     fun observeProjects(): Flow<List<AppProject>> = flow {
         val uid = requireUserId()
@@ -163,7 +163,11 @@ class ProjectRepository(private val db: FirebaseFirestore) {
                 "fullscreenEnabled" to project.fullscreenEnabled,
                 "githubRepo" to project.githubRepo.trim().take(120),
                 "githubBranch" to safeBranch,
-                "splashColorHex" to sanitizeHex(project.splashColorHex),
+                "splashColorHex" to sanitizeHex(project.splashColorHex, "#0F287A"),
+                "secondaryColorHex" to sanitizeHex(project.secondaryColorHex, "#0891B2"),
+                "statusBarColorHex" to sanitizeHex(project.statusBarColorHex, "#0F287A"),
+                "navBarColorHex" to sanitizeHex(project.navBarColorHex, "#FFFFFF"),
+                "visualBlocksJson" to project.visualBlocksJson.take(60000).ifBlank { "[]" },
                 "requestedPermissions" to safePermissions,
                 "extraFolders" to safeFolders,
                 "status" to safeStatus,
@@ -220,7 +224,11 @@ class ProjectRepository(private val db: FirebaseFirestore) {
                 "fullscreenEnabled" to project.fullscreenEnabled,
                 "githubRepo" to project.githubRepo.trim().take(120),
                 "githubBranch" to safeBranch,
-                "splashColorHex" to sanitizeHex(project.splashColorHex),
+                "splashColorHex" to sanitizeHex(project.splashColorHex, "#0F287A"),
+                "secondaryColorHex" to sanitizeHex(project.secondaryColorHex, "#0891B2"),
+                "statusBarColorHex" to sanitizeHex(project.statusBarColorHex, "#0F287A"),
+                "navBarColorHex" to sanitizeHex(project.navBarColorHex, "#FFFFFF"),
+                "visualBlocksJson" to project.visualBlocksJson.take(60000).ifBlank { "[]" },
                 "requestedPermissions" to safePermissions,
                 "extraFolders" to safeFolders,
                 "status" to safeStatus,

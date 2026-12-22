@@ -4,13 +4,13 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -28,21 +27,26 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Redo
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DashboardCustomize
+import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.InsertDriveFile
-import androidx.compose.material.icons.rounded.NoteAdd
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Upload
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Widgets
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -66,18 +70,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
+import com.example.data.builder.VisualBlock
+import com.example.data.editor.CodeEditorEngine
+import com.example.data.editor.CodeLanguage
+import com.example.data.editor.UndoRedoStack
 import com.example.data.model.AppProject
 import com.example.data.model.EditorFileTab
 import com.example.data.model.LocalAsset
+import com.example.data.model.ValidationReport
+import com.example.ui.components.FileManagerPane
+import com.example.ui.components.VisualBuilderPane
 import com.example.ui.theme.CodeEditorBgDark
 import com.example.ui.theme.CodeGutterBgDark
 import com.example.ui.theme.CodeGutterText
@@ -85,156 +98,162 @@ import com.example.ui.theme.CodeTextPrimary
 import com.example.ui.theme.CyanBright
 import com.example.ui.theme.EmeraldBright
 import com.example.ui.theme.JetBrainsMonoFamily
-import java.io.File
+import com.example.ui.theme.PurpleAccent
+import com.example.ui.theme.StatusError
+import com.example.ui.theme.StatusWarning
+
+enum class EditorWorkspaceMode(val label: String) {
+    CODE("Code"),
+    VISUAL("Visual"),
+    FILES("Files")
+}
 
 @Composable
 fun EditorScreen(
     project: AppProject?,
     selectedFile: EditorFileTab,
+    openExtraPath: String?,
+    extraFileContent: String,
     hasUnsavedChanges: Boolean,
+    autoSaveEnabled: Boolean,
     isSaving: Boolean,
     localAssets: List<LocalAsset>,
     projectFolders: List<String>,
+    brokenReferences: List<String>,
+    validationReport: ValidationReport?,
     onSelectFile: (EditorFileTab) -> Unit,
+    onOpenExtraFile: (LocalAsset) -> Unit,
+    onCloseExtraFile: () -> Unit,
     onUpdateCode: (EditorFileTab, String) -> Unit,
+    onUpdateExtraCode: (String) -> Unit,
+    onToggleAutoSave: (Boolean) -> Unit,
     onSave: () -> Unit,
     onRunPreview: () -> Unit,
     onOpenSnippets: () -> Unit,
     onCreateProject: () -> Unit,
     onImportCodeUri: (Uri, EditorFileTab) -> Unit,
     onImportAssetUri: (Uri) -> Unit,
+    onRenameAsset: (LocalAsset, String) -> Unit,
+    onDuplicateAsset: (LocalAsset) -> Unit,
     onDeleteAsset: (LocalAsset) -> Unit,
     onCreateFolder: (String) -> Unit,
     onCreateFile: (folder: String, fileName: String, content: String) -> Unit,
     onExportProjectJson: (Uri) -> Unit,
-    onImportProjectJson: (Uri) -> Unit
+    onImportProjectJson: (Uri) -> Unit,
+    onUpdateVisualBlocks: (List<VisualBlock>) -> Unit,
+    onSyncVisualToCode: (List<VisualBlock>) -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
+    var workspaceMode by remember { mutableStateOf(EditorWorkspaceMode.CODE) }
+    var showSearchBar by remember { mutableStateOf(false) }
+    var autoCloseEnabled by remember { mutableStateOf(true) }
+    var searchQuery by remember { mutableStateOf("") }
+    var replaceQuery by remember { mutableStateOf("") }
+    var matchCase by remember { mutableStateOf(false) }
+    var findStatus by remember { mutableStateOf<String?>(null) }
 
-    val codePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
+    val codePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onImportCodeUri(uri, selectedFile)
     }
-
-    val photoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) onImportAssetUri(uri)
     }
-
-    val anyFileAssetPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
+    val anyFileAssetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onImportAssetUri(uri)
     }
-
-    val jsonExporter = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
+    val jsonExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) onExportProjectJson(uri)
     }
-
-    val jsonImporter = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
+    val jsonImporter = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onImportProjectJson(uri)
     }
 
     if (project == null) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        Icons.Rounded.InsertDriveFile,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(48.dp)
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text("No Active Project", style = MaterialTheme.typography.titleLarge)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Create a new app or import a project JSON backup to start editing code.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = onCreateProject,
-                            modifier = Modifier.height(48.dp).testTag("editor_create_project_button")
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Create")
-                        }
-                        OutlinedButton(
-                            onClick = { jsonImporter.launch(arrayOf("application/json", "text/*", "*/*")) },
-                            modifier = Modifier.height(48.dp).testTag("editor_import_json_empty_button")
-                        ) {
-                            Icon(Icons.Rounded.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Import JSON")
-                        }
-                    }
-                }
-            }
-        }
+        EmptyEditorCard(
+            onCreateProject = onCreateProject,
+            onImportJson = { jsonImporter.launch(arrayOf("application/json", "text/*", "*/*")) }
+        )
         return
     }
 
+    val editingExtra = openExtraPath != null
+    val activeFileName = openExtraPath?.substringAfterLast('/') ?: selectedFile.fileName
+    val language = remember(activeFileName) { CodeEditorEngine.languageForFileName(activeFileName) }
+    val currentCode = when {
+        editingExtra -> extraFileContent
+        selectedFile == EditorFileTab.HTML -> project.htmlCode
+        selectedFile == EditorFileTab.CSS -> project.cssCode
+        selectedFile == EditorFileTab.JS -> project.jsCode
+        else -> ""
+    }
+
+    val historyKey = "${project.id}_${openExtraPath ?: selectedFile.name}"
+    val undoStack = remember(historyKey) { UndoRedoStack() }
+    var tfv by remember(historyKey) {
+        mutableStateOf(TextFieldValue(currentCode, TextRange(currentCode.length)))
+    }
+    // Keep editor in sync when code changes externally (AI insert, Visual sync, template/import)
+    if (tfv.text != currentCode) {
+        tfv = TextFieldValue(currentCode, TextRange(currentCode.length.coerceAtMost(tfv.selection.end)))
+    }
+
+    fun applyTextUpdate(nextText: String, nextCursor: Int = nextText.length, recordUndo: Boolean = true) {
+        if (recordUndo && nextText != tfv.text) {
+            undoStack.pushSnapshot(tfv.text)
+        }
+        tfv = TextFieldValue(nextText, TextRange(nextCursor.coerceIn(0, nextText.length)))
+        if (editingExtra) onUpdateExtraCode(nextText) else onUpdateCode(selectedFile, nextText)
+    }
+
+    val visualTransformation = remember(language) { CodeEditorEngine.visualTransformation(language) }
+    val errorCount = validationReport?.errorCount ?: 0
+    val warningCount = validationReport?.warningCount ?: 0
+
     Column(modifier = Modifier.fillMaxSize()) {
-        // Editor Header Bar
-        Surface(
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 2.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+        // Header + Mode Switcher
+        Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = project.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = if (hasUnsavedChanges) "Unsaved edits" else "Synced to cloud",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (hasUnsavedChanges) CyanBright else EmeraldBright
-                        )
+                        Text(project.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = when {
+                                    isSaving -> "Saving..."
+                                    hasUnsavedChanges -> "Unsaved edits"
+                                    else -> "Synced"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (hasUnsavedChanges) CyanBright else EmeraldBright
+                            )
+                            if (errorCount > 0 || warningCount > 0) {
+                                Icon(
+                                    if (errorCount > 0) Icons.Rounded.Error else Icons.Rounded.Warning,
+                                    contentDescription = "Diagnostics",
+                                    tint = if (errorCount > 0) StatusError else StatusWarning,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    "$errorCount E · $warningCount W",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (errorCount > 0) StatusError else StatusWarning
+                                )
+                            }
+                        }
                     }
                     Button(
                         onClick = onSave,
                         enabled = !isSaving,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (hasUnsavedChanges) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = if (hasUnsavedChanges) MaterialTheme.colorScheme.onPrimary
-                            else MaterialTheme.colorScheme.onSurfaceVariant
+                            containerColor = if (hasUnsavedChanges) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = if (hasUnsavedChanges) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                         ),
                         modifier = Modifier.height(48.dp).testTag("editor_save_button")
                     ) {
                         Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(if (isSaving) "Saving" else "Save")
+                        Spacer(Modifier.width(4.dp))
+                        Text("Save")
                     }
                     Spacer(Modifier.width(6.dp))
                     Button(
@@ -248,367 +267,341 @@ fun EditorScreen(
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(EditorFileTab.entries) { tab ->
-                        val active = tab == selectedFile
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (active) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier
-                                .height(48.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { onSelectFile(tab) }
-                                .testTag("editor_tab_${tab.name.lowercase()}")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = tab.fileName,
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = JetBrainsMonoFamily,
-                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
-                                    ),
-                                    color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
-                                    else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
+                // Segmented Workspace Mode Switcher: Code | Visual | Files
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ModeTabButton(
+                        icon = Icons.Rounded.Code,
+                        label = "Code",
+                        selected = workspaceMode == EditorWorkspaceMode.CODE,
+                        accent = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f).testTag("mode_tab_code"),
+                        onClick = { workspaceMode = EditorWorkspaceMode.CODE }
+                    )
+                    ModeTabButton(
+                        icon = Icons.Rounded.DashboardCustomize,
+                        label = "Visual",
+                        selected = workspaceMode == EditorWorkspaceMode.VISUAL,
+                        accent = PurpleAccent,
+                        modifier = Modifier.weight(1f).testTag("mode_tab_visual"),
+                        onClick = { workspaceMode = EditorWorkspaceMode.VISUAL }
+                    )
+                    ModeTabButton(
+                        icon = Icons.Rounded.Folder,
+                        label = "Files (${localAssets.size})",
+                        selected = workspaceMode == EditorWorkspaceMode.FILES,
+                        accent = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.weight(1f).testTag("mode_tab_files"),
+                        onClick = { workspaceMode = EditorWorkspaceMode.FILES }
+                    )
                 }
             }
         }
 
-        if (selectedFile == EditorFileTab.ASSETS) {
-            val slug = project.name.lowercase().replace(Regex("[^a-z0-9]+"), "_").ifBlank { "ng_project" }
-            FileAndFolderManagerPane(
-                assets = localAssets,
-                folders = projectFolders,
-                onPickImage = {
-                    photoPicker.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                    )
-                },
-                onPickOtherAsset = { anyFileAssetPicker.launch(arrayOf("*/*")) },
-                onDeleteAsset = onDeleteAsset,
-                onCreateFolder = onCreateFolder,
-                onCreateFile = onCreateFile,
-                onExportJson = { jsonExporter.launch("${slug}_backup.json") },
-                onImportJson = { jsonImporter.launch(arrayOf("application/json", "text/*", "*/*")) }
+        when (workspaceMode) {
+            EditorWorkspaceMode.VISUAL -> VisualBuilderPane(
+                project = project,
+                onBlocksChange = onUpdateVisualBlocks,
+                onSyncToCode = { blocks ->
+                    onSyncVisualToCode(blocks)
+                    workspaceMode = EditorWorkspaceMode.CODE
+                }
             )
-        } else {
-            val currentCode = when (selectedFile) {
-                EditorFileTab.HTML -> project.htmlCode
-                EditorFileTab.CSS -> project.cssCode
-                EditorFileTab.JS -> project.jsCode
-                EditorFileTab.ASSETS -> ""
-            }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(CodeGutterBgDark)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                EditorToolButton(
-                    icon = Icons.Rounded.ContentPaste,
-                    label = "Paste",
-                    onClick = {
-                        val pasted = clipboard.getText()?.text
-                        if (!pasted.isNullOrEmpty()) {
-                            onUpdateCode(selectedFile, currentCode + if (currentCode.isBlank()) pasted else "\n$pasted")
-                        }
-                    }
-                )
-                EditorToolButton(
-                    icon = Icons.Rounded.FolderOpen,
-                    label = "Import",
-                    onClick = {
-                        codePicker.launch(arrayOf("text/*", "application/javascript", "application/json", "*/*"))
-                    }
-                )
-                EditorToolButton(
-                    icon = Icons.Rounded.Widgets,
-                    label = "Blocks",
-                    onClick = onOpenSnippets
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = "${currentCode.lines().size} ln",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                    color = CodeGutterText,
-                    modifier = Modifier.padding(end = 8.dp)
+            EditorWorkspaceMode.FILES -> {
+                val slug = project.name.lowercase().replace(Regex("[^a-z0-9]+"), "_").ifBlank { "ng_project" }
+                FileManagerPane(
+                    assets = localAssets,
+                    folders = projectFolders,
+                    brokenReferences = brokenReferences,
+                    onPickImage = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onPickOtherAsset = { anyFileAssetPicker.launch(arrayOf("*/*")) },
+                    onOpenFileInEditor = { asset ->
+                        onOpenExtraFile(asset)
+                        workspaceMode = EditorWorkspaceMode.CODE
+                    },
+                    onRenameAsset = onRenameAsset,
+                    onDuplicateAsset = onDuplicateAsset,
+                    onDeleteAsset = onDeleteAsset,
+                    onCreateFolder = onCreateFolder,
+                    onCreateFile = onCreateFile,
+                    onExportJson = { jsonExporter.launch("${slug}_backup.json") },
+                    onImportJson = { jsonImporter.launch(arrayOf("application/json", "text/*", "*/*")) }
                 )
             }
 
-            val vScroll = rememberScrollState()
-            val hScroll = rememberScrollState()
-            val lineCount = maxOf(1, currentCode.count { it == '\n' } + 1)
-
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .background(CodeEditorBgDark)
-                    .verticalScroll(vScroll)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .background(CodeGutterBgDark)
-                        .padding(horizontal = 10.dp, vertical = 14.dp),
-                    horizontalAlignment = Alignment.End
+            EditorWorkspaceMode.CODE -> {
+                // Multi-file tabs bar
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)).padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val lineNumbers = buildString {
-                        for (i in 1..lineCount) {
-                            append(i)
-                            if (i < lineCount) append('\n')
+                    items(listOf(EditorFileTab.HTML, EditorFileTab.CSS, EditorFileTab.JS)) { tab ->
+                        val active = !editingExtra && tab == selectedFile
+                        FileTabChip(
+                            label = tab.fileName,
+                            active = active,
+                            onClick = {
+                                if (editingExtra) onCloseExtraFile()
+                                onSelectFile(tab)
+                            },
+                            modifier = Modifier.testTag("editor_tab_${tab.name.lowercase()}")
+                        )
+                    }
+                    if (openExtraPath != null) {
+                        item {
+                            FileTabChip(
+                                label = activeFileName,
+                                active = true,
+                                closable = true,
+                                onClose = onCloseExtraFile,
+                                onClick = {}
+                            )
                         }
                     }
-                    Text(
-                        text = lineNumbers,
-                        style = TextStyle(
-                            fontFamily = JetBrainsMonoFamily,
-                            fontSize = 13.sp,
-                            lineHeight = 20.sp,
-                            color = CodeGutterText
-                        )
-                    )
                 }
 
-                Box(
+                // Pro Code Toolbar (Undo, Redo, Format, Search, Copy/Cut/Paste, Import, Blocks)
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().background(CodeGutterBgDark).padding(horizontal = 6.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    item {
+                        ToolbarIconBtn(Icons.AutoMirrored.Rounded.Undo, "Undo", enabled = undoStack.canUndo) {
+                            undoStack.undo(tfv.text)?.let { prev -> applyTextUpdate(prev, prev.length, recordUndo = false) }
+                        }
+                    }
+                    item {
+                        ToolbarIconBtn(Icons.AutoMirrored.Rounded.Redo, "Redo", enabled = undoStack.canRedo) {
+                            undoStack.redo(tfv.text)?.let { next -> applyTextUpdate(next, next.length, recordUndo = false) }
+                        }
+                    }
+                    item {
+                        ToolbarIconBtn(Icons.Rounded.AutoFixHigh, "Format", testTag = "editor_format_button") {
+                            applyTextUpdate(CodeEditorEngine.formatCode(tfv.text, language))
+                        }
+                    }
+                    item {
+                        ToolbarIconBtn(Icons.Rounded.Search, "Find & Replace", active = showSearchBar, testTag = "editor_search_toggle") {
+                            showSearchBar = !showSearchBar
+                        }
+                    }
+                    item {
+                        ToolbarIconBtn(Icons.Rounded.ContentCopy, "Copy") {
+                            val selected = if (tfv.selection.collapsed) tfv.text
+                            else tfv.text.substring(tfv.selection.min, tfv.selection.max)
+                            clipboard.setText(AnnotatedString(selected))
+                        }
+                    }
+                    item {
+                        ToolbarIconBtn(Icons.Rounded.ContentCut, "Cut") {
+                            if (tfv.selection.collapsed) {
+                                clipboard.setText(AnnotatedString(tfv.text))
+                                applyTextUpdate("", 0)
+                            } else {
+                                val min = tfv.selection.min
+                                val max = tfv.selection.max
+                                clipboard.setText(AnnotatedString(tfv.text.substring(min, max)))
+                                applyTextUpdate(tfv.text.removeRange(min, max), min)
+                            }
+                        }
+                    }
+                    item {
+                        ToolbarIconBtn(Icons.Rounded.ContentPaste, "Paste") {
+                            val pasted = clipboard.getText()?.text
+                            if (!pasted.isNullOrEmpty()) {
+                                val start = tfv.selection.min.coerceIn(0, tfv.text.length)
+                                val end = tfv.selection.max.coerceIn(start, tfv.text.length)
+                                val updated = tfv.text.replaceRange(start, end, pasted)
+                                applyTextUpdate(updated, start + pasted.length)
+                            }
+                        }
+                    }
+                    if (!editingExtra) {
+                        item {
+                            ToolbarIconBtn(Icons.Rounded.FolderOpen, "Import file") {
+                                codePicker.launch(arrayOf("text/*", "application/javascript", "application/json", "*/*"))
+                            }
+                        }
+                        item {
+                            ToolbarIconBtn(Icons.Rounded.Widgets, "UI Snippets", onClick = onOpenSnippets)
+                        }
+                    }
+                    item {
+                        FilterChip(
+                            selected = autoCloseEnabled,
+                            onClick = { autoCloseEnabled = !autoCloseEnabled },
+                            label = { Text("Auto-Close", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = autoSaveEnabled,
+                            onClick = { onToggleAutoSave(!autoSaveEnabled) },
+                            label = { Text("Auto-Save", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                    }
+                }
+
+                // Collapsible Search & Replace Bar
+                AnimatedVisibility(visible = showSearchBar) {
+                    Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it; findStatus = null },
+                                    label = { Text("Find") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f).testTag("editor_find_input")
+                                )
+                                OutlinedTextField(
+                                    value = replaceQuery,
+                                    onValueChange = { replaceQuery = it },
+                                    label = { Text("Replace") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val count = remember(tfv.text, searchQuery, matchCase) {
+                                    CodeEditorEngine.countMatches(tfv.text, searchQuery, matchCase)
+                                }
+                                Text(
+                                    text = findStatus ?: "$count match(es)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = CyanBright,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                FilterChip(selected = matchCase, onClick = { matchCase = !matchCase }, label = { Text("Aa") })
+                                TextButton(onClick = {
+                                    val res = CodeEditorEngine.findAndReplace(tfv.text, searchQuery, replaceQuery, replaceAll = false, matchCase = matchCase)
+                                    if (res.replacedCount > 0) applyTextUpdate(res.updatedText)
+                                    findStatus = "Replaced ${res.replacedCount}"
+                                }) { Text("Replace") }
+                                TextButton(onClick = {
+                                    val res = CodeEditorEngine.findAndReplace(tfv.text, searchQuery, replaceQuery, replaceAll = true, matchCase = matchCase)
+                                    if (res.replacedCount > 0) applyTextUpdate(res.updatedText)
+                                    findStatus = "Replaced ${res.replacedCount}"
+                                }) { Text("All") }
+                            }
+                        }
+                    }
+                }
+
+                // Line-numbered Syntax-Highlighted Editor Canvas
+                val vScroll = rememberScrollState()
+                val hScroll = rememberScrollState()
+                val lineCount = maxOf(1, tfv.text.count { it == '\n' } + 1)
+
+                Row(
                     modifier = Modifier
                         .weight(1f)
-                        .horizontalScroll(hScroll)
-                        .padding(horizontal = 12.dp, vertical = 14.dp)
+                        .fillMaxWidth()
+                        .background(CodeEditorBgDark)
+                        .verticalScroll(vScroll)
                 ) {
-                    BasicTextField(
-                        value = currentCode,
-                        onValueChange = { onUpdateCode(selectedFile, it) },
-                        textStyle = TextStyle(
-                            fontFamily = JetBrainsMonoFamily,
-                            fontSize = 13.sp,
-                            lineHeight = 20.sp,
-                            color = CodeTextPrimary
-                        ),
-                        cursorBrush = SolidColor(CyanBright),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fillMaxHeight()
-                            .testTag("code_editor_input")
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun EditorToolButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .height(48.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, contentDescription = label, tint = CyanBright, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(5.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White)
-    }
-}
-
-@Composable
-private fun FileAndFolderManagerPane(
-    assets: List<LocalAsset>,
-    folders: List<String>,
-    onPickImage: () -> Unit,
-    onPickOtherAsset: () -> Unit,
-    onDeleteAsset: (LocalAsset) -> Unit,
-    onCreateFolder: (String) -> Unit,
-    onCreateFile: (folder: String, fileName: String, content: String) -> Unit,
-    onExportJson: () -> Unit,
-    onImportJson: () -> Unit
-) {
-    var selectedFolder by remember(folders) { mutableStateOf("all") }
-    var showNewFolderDialog by remember { mutableStateOf(false) }
-    var showNewFileDialog by remember { mutableStateOf(false) }
-
-    val filteredAssets = remember(assets, selectedFolder) {
-        if (selectedFolder == "all") assets
-        else assets.filter { it.relativePath.startsWith("$selectedFolder/") }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        // Backup JSON Import / Export Row
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(
-                onClick = onExportJson,
-                modifier = Modifier.weight(1f).height(48.dp).testTag("export_project_json_button")
-            ) {
-                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Export JSON")
-            }
-            OutlinedButton(
-                onClick = onImportJson,
-                modifier = Modifier.weight(1f).height(48.dp).testTag("import_project_json_button")
-            ) {
-                Icon(Icons.Rounded.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Import JSON")
-            }
-        }
-
-        // Media & Folder Creation Actions
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(
-                onClick = onPickImage,
-                modifier = Modifier.weight(1f).height(48.dp).testTag("pick_image_asset_button")
-            ) {
-                Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Image")
-            }
-            Button(
-                onClick = onPickOtherAsset,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
-                modifier = Modifier.weight(1f).height(48.dp).testTag("pick_file_asset_button")
-            ) {
-                Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Asset")
-            }
-            IconButton(
-                onClick = { showNewFolderDialog = true },
-                modifier = Modifier.testTag("create_folder_button")
-            ) {
-                Icon(Icons.Rounded.CreateNewFolder, contentDescription = "Create folder", tint = MaterialTheme.colorScheme.primary)
-            }
-            IconButton(
-                onClick = { showNewFileDialog = true },
-                modifier = Modifier.testTag("create_file_button")
-            ) {
-                Icon(Icons.Rounded.NoteAdd, contentDescription = "Create text file", tint = MaterialTheme.colorScheme.primary)
-            }
-        }
-
-        // Folder Filter Chips
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            item {
-                FilterChip(
-                    selected = selectedFolder == "all",
-                    onClick = { selectedFolder = "all" },
-                    label = { Text("All (${assets.size})") }
-                )
-            }
-            items(folders) { folder ->
-                FilterChip(
-                    selected = selectedFolder == folder,
-                    onClick = { selectedFolder = folder },
-                    leadingIcon = { Icon(Icons.Rounded.Folder, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    label = { Text("$folder/") }
-                )
-            }
-        }
-
-        Text(
-            text = "Files & folders are bundled inside app/src/main/assets/www/ during Android ZIP export.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        if (filteredAssets.isEmpty()) {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        Icons.Rounded.FolderOpen,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(38.dp)
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text("No files in this folder yet", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "Add images, fonts, or create custom pages & scripts above.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        } else {
-            LazyColumn(
-                contentPadding = PaddingValues(bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(filteredAssets, key = { it.relativePath }) { asset ->
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    Column(
+                        modifier = Modifier.background(CodeGutterBgDark).padding(horizontal = 10.dp, vertical = 14.dp),
+                        horizontalAlignment = Alignment.End
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (asset.mimeType.startsWith("image/")) {
-                                AsyncImage(
-                                    model = File(asset.absolutePath),
-                                    contentDescription = asset.name,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(MaterialTheme.colorScheme.primaryContainer),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.InsertDriveFile,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
+                        val lineNumbers = remember(lineCount) {
+                            buildString {
+                                for (i in 1..lineCount) {
+                                    append(i)
+                                    if (i < lineCount) append('\n')
                                 }
                             }
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(asset.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text(
+                            text = lineNumbers,
+                            style = TextStyle(fontFamily = JetBrainsMonoFamily, fontSize = 13.sp, lineHeight = 20.sp, color = CodeGutterText)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(hScroll)
+                            .padding(horizontal = 12.dp, vertical = 14.dp)
+                    ) {
+                        BasicTextField(
+                            value = tfv,
+                            onValueChange = { incoming ->
+                                val processed = if (autoCloseEnabled) {
+                                    CodeEditorEngine.applyAutoClose(tfv.text, incoming.text, incoming.selection.end, language)
+                                } else {
+                                    com.example.data.editor.AutoCloseResult(incoming.text, incoming.selection.end)
+                                }
+                                if (processed.text != tfv.text) {
+                                    undoStack.pushSnapshot(tfv.text)
+                                    if (editingExtra) onUpdateExtraCode(processed.text) else onUpdateCode(selectedFile, processed.text)
+                                }
+                                tfv = TextFieldValue(processed.text, TextRange(processed.cursor.coerceIn(0, processed.text.length)))
+                            },
+                            visualTransformation = visualTransformation,
+                            textStyle = TextStyle(fontFamily = JetBrainsMonoFamily, fontSize = 13.sp, lineHeight = 20.sp, color = CodeTextPrimary),
+                            cursorBrush = SolidColor(CyanBright),
+                            modifier = Modifier.fillMaxWidth().fillMaxHeight().testTag("code_editor_input")
+                        )
+                    }
+                }
+
+                // Autocomplete Suggestions + Keyboard Symbol Bar
+                val cursorPrefix = remember(tfv.text, tfv.selection) {
+                    val end = tfv.selection.end.coerceIn(0, tfv.text.length)
+                    val start = (end - 16).coerceAtLeast(0)
+                    tfv.text.substring(start, end).substringAfterLast(' ').substringAfterLast('\n').substringAfterLast('<')
+                }
+                val suggestions = remember(cursorPrefix, language) {
+                    CodeEditorEngine.suggestionsFor(cursorPrefix, language)
+                }
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().background(CodeGutterBgDark).padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items(listOf("{", "}", "<", ">", "/", "=", "\"", ";", "  ")) { sym ->
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color.White.copy(alpha = 0.1f),
+                            modifier = Modifier
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    val pos = tfv.selection.min.coerceIn(0, tfv.text.length)
+                                    val end = tfv.selection.max.coerceIn(pos, tfv.text.length)
+                                    applyTextUpdate(tfv.text.replaceRange(pos, end, sym), pos + sym.length)
+                                }
+                        ) {
+                            Box(modifier = Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
                                 Text(
-                                    "${asset.relativePath} · ${(asset.sizeBytes / 1024).coerceAtLeast(1)} KB",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFamily),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    if (sym == "  ") "TAB" else sym,
+                                    color = CyanBright,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold)
                                 )
                             }
-                            IconButton(onClick = { onDeleteAsset(asset) }) {
-                                Icon(
-                                    Icons.Rounded.Delete,
-                                    contentDescription = "Delete ${asset.relativePath}",
-                                    tint = MaterialTheme.colorScheme.error
+                        }
+                    }
+                    items(suggestions) { sug ->
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = PurpleAccent.copy(alpha = 0.25f),
+                            modifier = Modifier
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    val pos = tfv.selection.min.coerceIn(0, tfv.text.length)
+                                    val end = tfv.selection.max.coerceIn(pos, tfv.text.length)
+                                    applyTextUpdate(tfv.text.replaceRange(pos, end, sug.insertText), pos + sug.insertText.length)
+                                }
+                        ) {
+                            Box(modifier = Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    sug.label,
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily)
                                 )
                             }
                         }
@@ -617,74 +610,113 @@ private fun FileAndFolderManagerPane(
             }
         }
     }
+}
 
-    if (showNewFolderDialog) {
-        var folderName by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showNewFolderDialog = false },
-            title = { Text("Create Folder") },
-            text = {
-                OutlinedTextField(
-                    value = folderName,
-                    onValueChange = { folderName = it.take(40) },
-                    label = { Text("Folder name (e.g. icons, data)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("new_folder_name_input")
+@Composable
+private fun EmptyEditorCard(onCreateProject: () -> Unit, onImportJson: () -> Unit) {
+    Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Rounded.InsertDriveFile, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
+                Spacer(Modifier.height(12.dp))
+                Text("No Active Project", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Create a new app or import a project JSON backup to start editing code.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (folderName.isNotBlank()) onCreateFolder(folderName)
-                        showNewFolderDialog = false
-                    },
-                    modifier = Modifier.testTag("confirm_create_folder_button")
-                ) { Text("Create") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showNewFolderDialog = false }) { Text("Cancel") }
-            }
-        )
-    }
-
-    if (showNewFileDialog) {
-        var targetFolder by remember { mutableStateOf(if (selectedFolder == "all") folders.firstOrNull() ?: "pages" else selectedFolder) }
-        var fileName by remember { mutableStateOf("about.html") }
-        AlertDialog(
-            onDismissRequest = { showNewFileDialog = false },
-            title = { Text("Create Text File") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = targetFolder,
-                        onValueChange = { targetFolder = it.take(40) },
-                        label = { Text("Folder") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = fileName,
-                        onValueChange = { fileName = it.take(60) },
-                        label = { Text("File name (.html, .css, .js, .json)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testTag("new_file_name_input")
-                    )
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onCreateProject, modifier = Modifier.height(48.dp).testTag("editor_create_project_button")) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Create")
+                    }
+                    OutlinedButton(onClick = onImportJson, modifier = Modifier.height(48.dp).testTag("editor_import_json_empty_button")) {
+                        Icon(Icons.Rounded.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Import JSON")
+                    }
                 }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (fileName.isNotBlank()) {
-                            onCreateFile(targetFolder, fileName, "<!-- Created in NG AppBuilder -->\n")
-                        }
-                        showNewFileDialog = false
-                    },
-                    modifier = Modifier.testTag("confirm_create_file_button")
-                ) { Text("Create") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showNewFileDialog = false }) { Text("Cancel") }
             }
+        }
+    }
+}
+
+@Composable
+private fun ModeTabButton(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) accent.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        modifier = modifier.height(48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)
+    ) {
+        Row(modifier = Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = label, tint = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(5.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun FileTabChip(
+    label: String,
+    active: Boolean,
+    closable: Boolean = false,
+    modifier: Modifier = Modifier,
+    onClose: () -> Unit = {},
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        modifier = modifier.height(40.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick)
+    ) {
+        Row(modifier = Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFamily, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal),
+                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (closable) {
+                Spacer(Modifier.width(4.dp))
+                Icon(Icons.Rounded.Close, contentDescription = "Close $label", modifier = Modifier.size(15.dp).clickable(onClick = onClose))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolbarIconBtn(
+    icon: ImageVector,
+    description: String,
+    enabled: Boolean = true,
+    active: Boolean = false,
+    testTag: String? = null,
+    onClick: () -> Unit
+) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = if (testTag != null) Modifier.testTag(testTag) else Modifier
+    ) {
+        Icon(
+            icon,
+            contentDescription = description,
+            tint = when {
+                !enabled -> CodeGutterText.copy(alpha = 0.45f)
+                active -> EmeraldBright
+                else -> CyanBright
+            },
+            modifier = Modifier.size(19.dp)
         )
     }
 }
