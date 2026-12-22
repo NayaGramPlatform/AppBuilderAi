@@ -281,12 +281,12 @@ class BuilderViewModel(
             "JS" -> current.copy(jsCode = current.jsCode + "\n\n" + snippet.code)
             else -> {
                 val html = current.htmlCode
-                if (html.contains("</body>", ignoreCase = true)) {
+                val bodyCloseIdx = html.indexOf("</body>", ignoreCase = true)
+                if (bodyCloseIdx >= 0) {
                     current.copy(
-                        htmlCode = html.replaceFirst(
-                            Regex("</body>", RegexOption.IGNORE_CASE),
-                            "${snippet.code}\n</body>"
-                        )
+                        htmlCode = html.substring(0, bodyCloseIdx) +
+                            "${snippet.code}\n</body>" +
+                            html.substring(bodyCloseIdx + "</body>".length)
                     )
                 } else {
                     current.copy(htmlCode = html + "\n\n" + snippet.code)

@@ -118,12 +118,12 @@ private fun AppRoot() {
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
-    if (currentUser == null) {
+    val user = currentUser
+    if (user == null) {
         AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
     } else {
-        val uid = currentUser!!.uid
-        key(uid) {
-            NGStudioShell(currentUserId = uid)
+        key(user.uid) {
+            NGStudioShell(currentUserId = user.uid)
         }
     }
 }

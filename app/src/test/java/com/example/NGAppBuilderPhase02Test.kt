@@ -60,6 +60,8 @@ class NGAppBuilderPhase02Test {
         val project = sampleProject()
         val files = AndroidProjectExporter.buildExportFiles(project)
 
+        assertTrue(files.containsKey("gradle.properties"))
+        assertTrue(files.getValue("gradle.properties").contains("android.useAndroidX=true"))
         assertTrue(files.containsKey("app/src/main/res/drawable/splash_background.xml"))
         assertTrue(files.containsKey("app/src/main/res/values/themes.xml"))
         assertTrue(files.containsKey(".github/workflows/build-android.yml"))
@@ -72,6 +74,18 @@ class NGAppBuilderPhase02Test {
 
         val workflow = files.getValue(".github/workflows/build-android.yml")
         assertTrue("Workflow should target project branch", workflow.contains("develop"))
+    }
+
+    @Test
+    fun previewHtml_handlesDollarAndBackslashInUserCodeWithoutCrashing() {
+        val project = sampleProject().copy(
+            cssCode = "body::after { content: '$1 \\\\ ok'; }",
+            jsCode = "const msg = `Hello \${'$'}user \\n!`; document.getElementById('app');"
+        )
+        val html = ProjectValidator.buildPreviewHtml(project)
+        assertTrue(html.contains("<style>"))
+        assertTrue(html.contains("<script>"))
+        assertTrue(html.contains("$1"))
     }
 
     @Test

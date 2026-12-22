@@ -226,15 +226,21 @@ object ProjectValidator {
             "<script>\ntry {\n${project.jsCode}\n} catch (err) { console.error(err.message || err); }\n</script>"
         } else ""
 
-        val withCss = when {
-            rawHtml.contains("</head>", ignoreCase = true) ->
-                rawHtml.replaceFirst(Regex("</head>", RegexOption.IGNORE_CASE), "$cssBlock\n</head>")
-            else -> "$cssBlock\n$rawHtml"
-        }
-        return when {
-            withCss.contains("</body>", ignoreCase = true) ->
-                withCss.replaceFirst(Regex("</body>", RegexOption.IGNORE_CASE), "$jsBlock\n</body>")
-            else -> "$withCss\n$jsBlock"
+        val withCss = replaceTagLiteral(rawHtml, "</head>", "$cssBlock\n</head>", "$cssBlock\n$rawHtml")
+        return replaceTagLiteral(withCss, "</body>", "$jsBlock\n</body>", "$withCss\n$jsBlock")
+    }
+
+    private fun replaceTagLiteral(
+        source: String,
+        targetTag: String,
+        replacement: String,
+        fallback: String
+    ): String {
+        val idx = source.indexOf(targetTag, ignoreCase = true)
+        return if (idx >= 0) {
+            source.substring(0, idx) + replacement + source.substring(idx + targetTag.length)
+        } else {
+            fallback
         }
     }
 }
