@@ -96,9 +96,30 @@ jobs:
         run: |
           "$GRADLE_CMD" :app:assembleDebug --no-daemon --stacktrace
 
+      - name: Build Debug AAB
+        shell: bash
+        run: |
+          "$GRADLE_CMD" :app:bundleDebug --no-daemon --stacktrace
+
+      - name: Verify APK Identity, Version & Signature
+        shell: bash
+        run: |
+          APK_FILE="$(ls app/build/outputs/apk/debug/*.apk | head -n 1)"
+          BUILD_TOOLS="$(ls -d "$ANDROID_SDK_ROOT/build-tools/"* | sort -V | tail -n 1)"
+          "$BUILD_TOOLS/aapt2" dump badging "$APK_FILE" | head -n 12
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_FILE"
+          sha256sum "$APK_FILE"
+
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: nova-builder-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload Debug AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-builder-debug-aab
+          path: app/build/outputs/bundle/debug/*.aab
           if-no-files-found: error

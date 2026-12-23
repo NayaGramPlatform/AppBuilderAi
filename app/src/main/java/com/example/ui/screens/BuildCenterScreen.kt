@@ -596,6 +596,7 @@ fun BuildCenterScreen(
             }
         }
 
+        item { NovaReleaseInfoCard() }
         item { LicenseOwnershipCard() }
 
         // Build History

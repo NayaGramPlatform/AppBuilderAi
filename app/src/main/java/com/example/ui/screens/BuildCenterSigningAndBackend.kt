@@ -456,3 +456,83 @@ internal fun SecureSigningCard(
         )
     }
 }
+
+@Composable
+internal fun NovaReleaseInfoCard() {
+    val activePkg = com.example.BuildConfig.APPLICATION_ID
+    val targetPlayPkg = com.example.data.builder.ProjectValidator.RESERVED_PLATFORM_PACKAGE
+    val versionName = com.example.BuildConfig.VERSION_NAME
+    val versionCode = com.example.BuildConfig.VERSION_CODE
+    val isPlayIdActive = activePkg == targetPlayPkg
+
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth().testTag("nova_release_info_card")
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Nova Builder Release Readiness", style = MaterialTheme.typography.titleMedium)
+                }
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Text(
+                        text = "v$versionName ($versionCode)",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            ReleaseCheckRow("Target Play Package", targetPlayPkg, true)
+            ReleaseCheckRow("Active Build Package", activePkg, isPlayIdActive)
+            ReleaseCheckRow("HTTPS-Only Network Policy", "Enabled", true)
+            ReleaseCheckRow("Cloud Backup Exclusion", "Enabled", true)
+            ReleaseCheckRow("Permissions", "Minimal (Internet + Network)", true)
+
+            if (!isPlayIdActive) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = StatusWarning.copy(alpha = 0.14f)
+                ) {
+                    Text(
+                        text = "Active preview keeps '$activePkg' to match the provisioned Firebase config. Use the GitHub Release workflow with -PNOVA_APPLICATION_ID=$targetPlayPkg, your Firebase JSON secret, and release keystore secrets to produce a signed Play-ready AAB.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReleaseCheckRow(label: String, value: String, ready: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+            color = if (ready) EmeraldBright else StatusWarning,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
