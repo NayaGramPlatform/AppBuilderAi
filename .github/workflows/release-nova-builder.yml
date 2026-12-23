@@ -18,6 +18,11 @@ on:
         required: true
         default: "1.0.0"
         type: string
+      publish_release:
+        description: "Publish signed APK & AAB to GitHub Releases page"
+        required: true
+        default: true
+        type: boolean
       build_target:
         description: "Artifacts to build"
         required: true
@@ -29,7 +34,7 @@ on:
           - aab
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   signed-release:
@@ -269,3 +274,61 @@ jobs:
           name: nova-builder-release-aab-v${{ inputs.version_name }}-${{ inputs.version_code }}
           path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
+
+      - name: Publish GitHub Release with signed APK & AAB
+        if: inputs.publish_release == true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_APP_ID: ${{ inputs.application_id }}
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          TAG="v${INPUT_VERSION_NAME}"
+          mkdir -p "$RUNNER_TEMP/release-assets"
+          ASSETS=()
+          CHECKSUMS=""
+
+          if compgen -G "app/build/outputs/apk/release/*.apk" > /dev/null; then
+            SRC_APK="$(ls app/build/outputs/apk/release/*.apk | head -n 1)"
+            DST_APK="$RUNNER_TEMP/release-assets/NovaBuilder-v${INPUT_VERSION_NAME}-Release.apk"
+            cp "$SRC_APK" "$DST_APK"
+            APK_SHA="$(sha256sum "$DST_APK" | awk '{print $1}')"
+            ASSETS+=("$DST_APK")
+            CHECKSUMS+="- **\`NovaBuilder-v${INPUT_VERSION_NAME}-Release.apk\`:** \`${APK_SHA}\`"$'\n'
+          fi
+
+          if compgen -G "app/build/outputs/bundle/release/*.aab" > /dev/null; then
+            SRC_AAB="$(ls app/build/outputs/bundle/release/*.aab | head -n 1)"
+            DST_AAB="$RUNNER_TEMP/release-assets/NovaBuilder-v${INPUT_VERSION_NAME}-Release.aab"
+            cp "$SRC_AAB" "$DST_AAB"
+            AAB_SHA="$(sha256sum "$DST_AAB" | awk '{print $1}')"
+            ASSETS+=("$DST_AAB")
+            CHECKSUMS+="- **\`NovaBuilder-v${INPUT_VERSION_NAME}-Release.aab\`:** \`${AAB_SHA}\`"$'\n'
+          fi
+
+          if [ ${#ASSETS[@]} -eq 0 ]; then
+            echo "::error::No signed release assets found to publish."
+            exit 1
+          fi
+
+          cat <<EOF > "$RUNNER_TEMP/release-notes.md"
+          ## Nova Builder v${INPUT_VERSION_NAME} (\`${INPUT_APP_ID}\`)
+
+          **Nova Builder — Build Your Own Apps** · অফিশিয়াল সাইনড Play Store রিলিজ (Android API 24–37)।
+
+          - **Package ID:** \`${INPUT_APP_ID}\`
+          - **Version:** \`${INPUT_VERSION_NAME}\` (**Build Code:** \`${INPUT_VERSION_CODE}\`)
+          - **Signing:** Verified Official Release Certificate (\`NayaGram Platform\`)
+          - **Verified:** APK Signature Scheme v2 verified (\`apksigner verify\`) & AAB verified (\`jarsigner -verify\`)
+
+          ### SHA-256 Checksums
+          ${CHECKSUMS}
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+            gh release edit "$TAG" --title "Nova Builder v${INPUT_VERSION_NAME} (Play Store Signed)" --notes-file "$RUNNER_TEMP/release-notes.md"
+          else
+            gh release create "$TAG" "${ASSETS[@]}"               --target "$GITHUB_SHA"               --title "Nova Builder v${INPUT_VERSION_NAME} (Play Store Signed)"               --notes-file "$RUNNER_TEMP/release-notes.md"               --latest
+          fi
