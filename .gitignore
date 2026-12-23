@@ -27,4 +27,6 @@ app/build/outputs/
 *.apk
 *.aab
 .android-preview/
+.aistudio/
+public/assets/aistudio/
 *-debug.log

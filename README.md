@@ -1,12 +1,14 @@
 # Nova Builder
 
+> **Language:** **English (Current)** | [বাংলা README](README.bn.md)
+
 **Build Your Own Apps** — A modular, extensible Android App Development Platform taking creators from HTML/CSS/JS ideas or visual blocks to real, buildable Android Gradle projects with live sandboxed preview, isolated remote build service architecture, secure signing vault, GitHub CI/CD integration, and an AI-powered Smart Error Assistant.
 
-> **License Notice (Draft — Not Legal Advice):** Nova Builder uses a **Source-Available Custom License** with a Dual-Licensing path ([`LICENSE`](LICENSE) & [`TRADEMARK_AND_COPYRIGHT.md`](TRADEMARK_AND_COPYRIGHT.md)). It is **not** an OSI-approved Open Source license. Commercial use, Play Store publication, rebranding, and AdMob monetization require prior written permission from the Owner.
+> **License Notice (Not Legal Advice):** Nova Builder uses a **Proprietary Source-Available Custom License** ([`LICENSE`](LICENSE) & [`TRADEMARK_AND_COPYRIGHT.md`](TRADEMARK_AND_COPYRIGHT.md)). It is **not** an OSI-approved Open Source license. The Owner retains full rights to publish on Google Play and run ads (including AdMob). Any third-party copying, redistribution, Play Store publishing, rebranding, or monetization requires **prior written permission** from the Owner.
 
 ---
 
-## Architecture Overview (Phase 04 — Core Engine & Build Infrastructure)
+## Architecture Overview (Phase 04 & Release 05 — `v1.0.0`)
 
 Official repository: `https://github.com/NayaGramPlatform/NovaBuilder`
 
@@ -65,7 +67,7 @@ See [`backend-build-service/.env.example`](backend-build-service/.env.example):
 ## Important Note on Platform Package ID (`org.nayagram.novabuilder`)
 
 - **Generated user apps:** `ProjectValidator` reserves `org.nayagram.novabuilder` so user-built apps cannot collide with Nova Builder itself.
-- **Nova Builder host app:** `app/build.gradle.kts` currently retains `applicationId = "com.aistudio.ngappbuilder.vqmtkz"` because it is bound to the provisioned Firebase project (`app/google-services.json`). Switching `applicationId` to `org.nayagram.novabuilder` requires registering a new Android app entry + SHA-1/SHA-256 OAuth client in Firebase Console and updating `app/google-services.json`.
+- **Nova Builder host app (`v1.0.0`, `versionCode = 1`):** Default preview builds keep the package ID bound to the provisioned Firebase project (`app/google-services.json`) so Google Sign-In and Firestore work out of the box. Production releases use `-PNOVA_APPLICATION_ID=org.nayagram.novabuilder` via `.github/workflows/release-nova-builder.yml` with your registered `GOOGLE_SERVICES_JSON_BASE64` and release keystore secrets.
 
 ---
 

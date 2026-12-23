@@ -1,0 +1,82 @@
+# Nova Builder — বাংলা ডকুমেন্টেশন
+
+> **ভাষা নির্বাচন:** [English README](README.md) | **বাংলা (বর্তমান)**
+
+**Build Your Own Apps** — একটি আধুনিক, নিরাপদ ও মডিউলার Android App Development Platform। এখানে HTML, CSS, JavaScript অথবা Visual Builder ব্যবহার করে Android অ্যাপ ডিজাইন, লাইভ প্রিভিউ, প্রোজেক্ট ম্যানেজমেন্ট, GitHub CI/CD এবং AI কোডিং সহায়তা পাওয়া যায়।
+
+> **লাইসেন্স ও কপিরাইট নোটিশ:** Nova Builder একটি **Source-Available / Proprietary Custom License** ([`LICENSE`](LICENSE) এবং [`TRADEMARK_AND_COPYRIGHT.md`](TRADEMARK_AND_COPYRIGHT.md)) দ্বারা সংরক্ষিত। এটি **MIT বা কোনো Open Source লাইসেন্স নয়**।
+> - **মালিকের (NayaGramPlatform) পূর্ণ অধিকার:** মালিক যেকোনো সময় **Google Play Store**-এ অ্যাপটি প্রকাশ করতে পারবেন, **Google AdMob / বিজ্ঞাপন (Ads)** বা সাবস্ক্রিপশন চালাতে পারবেন এবং বাণিজ্যিক লাইসেন্স দিতে পারবেন।
+> - **অন্যদের জন্য অনুমতি বাধ্যতামূলক:** মালিকের **পূর্বলিখিত অনুমতি (Written Permission)** ছাড়া কেউই এই কোড কপি, পুনঃব্যবহার, মডিফাই করে বিতরণ, রি-ব্র্যান্ড, প্লে স্টোরে আপলোড বা বিজ্ঞাপন দিয়ে আয় করতে পারবেন না।
+
+---
+
+## প্রোজেক্ট পরিচিতি ও আর্কিটেকচার (Phase 04 & Release 05)
+
+- **অফিশিয়াল GitHub রিপোজিটরি:** `https://github.com/NayaGramPlatform/NovaBuilder`
+- **Google Play অ্যাপের নাম:** `Nova Builder`
+- **লক্ষ্য Release Package ID:** `org.nayagram.novabuilder`
+- **বর্তমান ভার্সন:** `1.0.0` (`versionCode: 1`)
+- **সমর্থিত Android SDK:** `minSdk 24` – `targetSdk 37`
+
+```text
+├── .github/workflows/       # CI ও Signed Release (APK & AAB) GitHub Actions ওয়ার্কফ্লো
+├── backend-build-service/   # Node.js ভিত্তিক আইসোলেটেড APK/AAB বিল্ড API, Queue ও Worker (Docker)
+└── app/src/main/java/com/example/
+    ├── firebase/            # Firebase App Check ও Firestore এরর হ্যান্ডলিং
+    ├── data/
+    │   ├── core/            # এক্সটেনসিবল FrameworkAdapter ও FrameworkRegistry
+    │   ├── editor/          # CodeEditorEngine (হাইলাইটিং, ফরম্যাট, অটো-ক্লোজ, সার্চ/রিপ্লেস)
+    │   ├── model/           # AppProject, ActiveBuildJob, BuildLog ও DisplayMode মডেল
+    │   ├── repository/      # ইউজার-আইসোলেটেড Firestore CRUD
+    │   ├── assets/          # নিরাপদ ফাইল ও ফোল্ডার ম্যানেজার ও Broken Reference ডিটেক্টর
+    │   ├── builder/         # ProjectValidator, BuildEngine, ProjectZipImporter, VisualBuilderEngine ও AndroidProjectExporter
+    │   ├── build/           # RemoteBuildClient (HTTPS বিল্ড সার্ভার ক্লায়েন্ট)
+    │   ├── github/          # GitHub API (রিপো, ব্রাঞ্চ, পুশ/পুল, হিস্টোরি)
+    │   ├── security/        # Android Keystore AES-256-GCM টোকেন ও সাইনিং ভল্ট
+    │   ├── templates/       # ১১+ রেডিমেড রেসপনসিভ টেমপ্লেট ও UI স্নিপেট
+    │   └── ai/              # Firebase AI Logic (Gemini) স্মার্ট এরর অ্যাসিস্ট্যান্ট
+    └── ui/
+        ├── theme/           # Material 3 ব্র্যান্ড থিম ও স্প্ল্যাশ কালার
+        ├── auth/            # Google Sign-In (Credential Manager)
+        ├── components/      # VisualBuilderPane, FileManagerPane ও ডায়ালগসমূহ
+        ├── screens/         # Dashboard, Editor, Preview, Build Center, Release Readiness ও AI Help
+        └── viewmodel/       # BuilderViewModel (অটো-সেভ, জব পোলিং ও স্টেট ম্যানেজমেন্ট)
+```
+
+---
+
+## প্রধান ফিচারসমূহ ও বর্তমান অবস্থা
+
+| ফিচার | অবস্থা | বিবরণ |
+| :--- | :--- | :--- |
+| **কোড এডিটর ও ভিজ্যুয়াল বিল্ডার** | **সম্পন্ন** | HTML/CSS/JS/JSON হাইলাইটিং, অটো-ইন্ডেন্ট, সার্চ/রিপ্লেস, আনডু/রিডু, অটো-সেভ, ড্র্যাগ/রি-অর্ডার ভিজ্যুয়াল ব্লক ও প্রপার্টিজ প্যানেল। |
+| **নিরাপদ লাইভ প্রিভিউ** | **সম্পন্ন** | স্যান্ডবক্সড `WebView` (ফাইল/কনটেন্ট অ্যাক্সেস বন্ধ), Mobile/Tablet/Desktop/Full প্রিভিউ ও JS এরর কনসোল। |
+| **অ্যাপ কনফিগারেশন স্টুডিও** | **সম্পন্ন** | অ্যাপের নাম, আইকন আপলোড (Photo Picker), প্যাকেজ আইডি (`org.nayagram.novabuilder` প্ল্যাটফর্মের জন্য সংরক্ষিত), `minSdk` (24–35), `displayMode`, ৫টি হেক্স কালার ভ্যালিডেশন ও প্রয়োজনীয় পারমিশন। |
+| **বিল্ড ইঞ্জিন ও ড্যাশবোর্ড** | **সম্পন্ন** | পূর্ণ ভ্যালিডেশন, SHA-256 চেকসাম, APK/AAB টার্গেট, লাইভ জব স্ট্যাটাস (`Queued`, `Preparing`, `Building`, `Completed`, `Failed`, `Cancelled`), ক্যানসেল ও বিল্ড হিস্টোরি। |
+| **প্রোজেক্ট ZIP এক্সপোর্ট ও ইমপোর্ট** | **সম্পন্ন** | সম্পূর্ণ Gradle Kotlin DSL প্রোজেক্ট ZIP এক্সপোর্ট (`nova-builder.json`, এনভায়রনমেন্ট-ভিত্তিক সাইনিং) এবং নিরাপদ ZIP ইমপোর্ট (zip-slip সুরক্ষা ও কি-স্টোর বাদ দেওয়ার নীতি)। |
+| **সিকিউর রিলিজ সাইনিং ভল্ট** | **সম্পন্ন** | কি-স্টোর থাকে ডিভাইসের প্রাইভেট ব্যাকআপ-বহির্ভূত স্টোরেজে এবং পাসওয়ার্ড থাকে Android Keystore AES-256-GCM এনক্রিপশনে। ওভাররাইটের আগে নিশ্চিতকরণ নেওয়া হয়। |
+| **Signed APK ও Play-রেডি AAB বিল্ড** | **CI / বিল্ড সার্ভার প্রয়োজন** | ফোনের ভেতরে বাইনারি কম্পাইল হয় না। `.github/workflows/release-nova-builder.yml` ওয়ার্কফ্লো বা নিজস্ব `backend-build-service/` (Docker + Android SDK + HTTPS) দিয়ে আসল সাইনড APK ও AAB তৈরি হয়। |
+
+---
+
+## Google Play রিলিজ (Signed AAB) তৈরি করার ধাপ
+
+1. **Firebase Console:** `org.nayagram.novabuilder` প্যাকেজ নাম এবং আপনার রিলিজ SHA-1 / SHA-256 যোগ করে নতুন `google-services.json` ডাউনলোড করুন।
+2. **GitHub Secrets যোগ করুন** (`Settings → Secrets and variables → Actions`):
+   - `KEYSTORE_BASE64` — আপনার রিলিজ `.jks` কি-স্টোর ফাইলের Base64
+   - `STORE_PASSWORD` — কি-স্টোর পাসওয়ার্ড
+   - `KEY_ALIAS` — কি অ্যালায়াস
+   - `KEY_PASSWORD` — কি পাসওয়ার্ড
+   - `GOOGLE_SERVICES_JSON_BASE64` — নতুন `google-services.json`-এর Base64
+3. **Actions → Release Nova Builder (Signed APK & AAB)** ওয়ার্কফ্লো রান করুন (`application_id`: `org.nayagram.novabuilder`, `build_target`: `both`)।
+4. ওয়ার্কফ্লো শেষ হলে **Artifacts** থেকে যাচাইকৃত APK ও Google Play-রেডি সাইনড AAB ডাউনলোড করুন।
+
+> **নিরাপত্তা নির্দেশনা:** কখনোই কোনো `.jks` / `.keystore` ফাইল, পাসওয়ার্ড, বা GitHub Personal Access Token সোর্স কোডে বা GitHub-এ কমিট করবেন না। `.gitignore` ফাইলে এগুলো স্বয়ংক্রিয়ভাবে ব্লক করা আছে।
+
+---
+
+## টেস্ট ও ভেরিফিকেশন কমান্ড
+- ব্যাকএন্ড কিউ ও নিরাপত্তা টেস্ট: `node --test backend-build-service/test/queue.test.js`
+- Firestore সিকিউরিটি রুলস টেস্ট: `FIRESTORE_EMULATOR_HOST="127.0.0.1:8085" node --test firestore.test.js`
+- Android ইউনিট ও Robolectric টেস্ট: `./gradlew :app:testDebugUnitTest --no-daemon`
+- Debug APK ও AAB বিল্ড: `./gradlew :app:assembleDebug :app:bundleDebug --no-daemon`
