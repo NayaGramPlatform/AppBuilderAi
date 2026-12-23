@@ -23,11 +23,11 @@ android {
       ?.trim()
       ?.toIntOrNull()
       ?.takeIf { it > 0 }
-      ?: 1
+      ?: 2
     versionName = (project.findProperty("NOVA_VERSION_NAME") as? String)
       ?.trim()
       ?.takeIf { it.isNotEmpty() }
-      ?: "1.0.0"
+      ?: "1.0.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -55,7 +55,11 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
+      ndk {
+        debugSymbolLevel = "FULL"
+      }
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.

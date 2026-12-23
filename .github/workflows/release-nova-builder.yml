@@ -11,12 +11,12 @@ on:
       version_code:
         description: "Google Play versionCode (must increase on every upload)"
         required: true
-        default: "1"
+        default: "2"
         type: string
       version_name:
-        description: "Release versionName (e.g. 1.0.0)"
+        description: "Release versionName (e.g. 1.0.1)"
         required: true
-        default: "1.0.0"
+        default: "1.0.1"
         type: string
       publish_release:
         description: "Publish signed APK & AAB to GitHub Releases page"
@@ -246,6 +246,12 @@ jobs:
             AAB_SIG_SHA1="$(echo "$AAB_CERT" | grep 'SHA1:' | head -n 1 | sed 's/.*SHA1:[[:space:]]*//')"
             AAB_SIG_SHA256="$(echo "$AAB_CERT" | grep 'SHA256:' | head -n 1 | sed 's/.*SHA256:[[:space:]]*//')"
             echo "AAB SHA-256 checksum: $AAB_SHA256"
+            echo "=== Check embedded R8 deobfuscation mapping inside AAB ==="
+            if unzip -l "$AAB_FILE" | grep -q "proguard.map"; then
+              echo "Embedded proguard.map FOUND inside AAB (Play Console deobfuscation warning resolved!)."
+            else
+              echo "::warning::proguard.map not found inside AAB."
+            fi
             {
               echo "| AAB File SHA-256 | \`$AAB_SHA256\` |"
               echo "| Upload Key SHA-1 | \`$AAB_SIG_SHA1\` |"
@@ -274,6 +280,14 @@ jobs:
           name: nova-builder-release-aab-v${{ inputs.version_name }}-${{ inputs.version_code }}
           path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
+
+      - name: Upload R8 Deobfuscation Mapping (mapping.txt)
+        if: inputs.build_target == 'both' || inputs.build_target == 'aab'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-builder-mapping-v${{ inputs.version_name }}-${{ inputs.version_code }}
+          path: app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: warn
 
       - name: Publish GitHub Release with signed APK & AAB
         if: inputs.publish_release == true
