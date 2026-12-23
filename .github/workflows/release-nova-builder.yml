@@ -11,12 +11,12 @@ on:
       version_code:
         description: "Google Play versionCode (must increase on every upload)"
         required: true
-        default: "2"
+        default: "3"
         type: string
       version_name:
-        description: "Release versionName (e.g. 1.0.1)"
+        description: "Release versionName (e.g. 1.0.2)"
         required: true
-        default: "1.0.1"
+        default: "1.0.2"
         type: string
       publish_release:
         description: "Publish signed APK & AAB to GitHub Releases page"
