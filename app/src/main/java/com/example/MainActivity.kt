@@ -72,6 +72,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.model.UiState
 import com.example.data.repository.ProjectRepository
 import com.example.firebase.configureAppCheck
+import com.example.firebase.isFirebaseAvailable
+import com.example.firebase.safeFirebaseAuth
 import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.performSignOut
 import com.example.ui.components.CreateProjectDialog
@@ -108,29 +110,48 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun AppRoot() {
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    val context = LocalContext.current
+    val firebaseReady = remember(context) { isFirebaseAvailable(context) }
 
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
+    if (!firebaseReady) {
+        // Play Store build without google-services.json: launch straight into Local Studio Mode (crash-free!)
+        key("local_studio") {
+            NGStudioShell(currentUserId = "local_studio", isLocalMode = true)
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+        return
+    }
+
+    val auth = remember(context) { safeFirebaseAuth(context) }
+    if (auth == null) {
+        key("local_studio") {
+            NGStudioShell(currentUserId = "local_studio", isLocalMode = true)
+        }
+        return
+    }
+
+    var currentUser by remember { mutableStateOf(auth.currentUser) }
+
+    DisposableEffect(auth) {
+        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            currentUser = firebaseAuth.currentUser
+        }
+        auth.addAuthStateListener(listener)
+        onDispose { auth.removeAuthStateListener(listener) }
     }
 
     val user = currentUser
     if (user == null) {
-        AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
+        AuthScreen(onAuthSuccess = { currentUser = auth.currentUser })
     } else {
         key(user.uid) {
-            NGStudioShell(currentUserId = user.uid)
+            NGStudioShell(currentUserId = user.uid, isLocalMode = false)
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NGStudioShell(currentUserId: String) {
+private fun NGStudioShell(currentUserId: String, isLocalMode: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -140,12 +161,14 @@ private fun NGStudioShell(currentUserId: String) {
         factory = viewModelFactory {
             addInitializer(BuilderViewModel::class) {
                 val appCtx = context.applicationContext
-                val db = FirebaseFirestore.getInstance(
-                    appCtx.getString(R.string.firestore_database_id)
-                )
+                val repo = if (isLocalMode) {
+                    ProjectRepository.createLocal(appCtx)
+                } else {
+                    ProjectRepository(appCtx)
+                }
                 BuilderViewModel(
                     appContext = appCtx,
-                    projectRepository = ProjectRepository(db)
+                    projectRepository = repo
                 )
             }
         }
@@ -264,10 +287,13 @@ private fun NGStudioShell(currentUserId: String) {
                             }
                             IconButton(
                                 onClick = {
-                                    performSignOut(
-                                        credentialManager = credentialManager,
-                                        scope = scope
-                                    )
+                                    if (!isLocalMode) {
+                                        performSignOut(
+                                            credentialManager = credentialManager,
+                                            scope = scope,
+                                            context = context
+                                        )
+                                    }
                                 },
                                 modifier = Modifier.testTag("sign_out_button")
                             ) {

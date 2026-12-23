@@ -23,11 +23,11 @@ android {
       ?.trim()
       ?.toIntOrNull()
       ?.takeIf { it > 0 }
-      ?: 3
+      ?: 4
     versionName = (project.findProperty("NOVA_VERSION_NAME") as? String)
       ?.trim()
       ?.takeIf { it.isNotEmpty() }
-      ?: "1.0.2"
+      ?: "1.0.3"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
