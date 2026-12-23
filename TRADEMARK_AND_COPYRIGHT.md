@@ -1,34 +1,31 @@
-# Nova Builder — Copyright & Trademark Policy (Draft)
+# Nova Builder — Copyright, Trademark & Dual-Licensing Policy
 
-> **Legal Notice:** This policy is a draft prepared to reflect the Owner's brand
-> protection goals and should be reviewed by qualified legal counsel before
-> formal enforcement.
+> **Legal Notice:** This policy is provided for clarity and brand protection. It is not formal legal advice; consult a qualified lawyer before formal commercial enforcement.
 
 ## 1. Copyright Ownership
-Copyright © 2026 **Nova Builder / NayaGramPlatform**. All rights reserved.
+Copyright © 2026 **NayaGramPlatform — Nova Builder**. All rights reserved.
 
-All original source code, Jetpack Compose UI designs, custom adaptive launcher
-artwork, bundled template assets, Gradle generator templates, and documentation
-created for Nova Builder remain the intellectual property of the Owner unless
-explicitly stated otherwise.
+All original source code, Jetpack Compose UI designs, adaptive launcher icon artwork, bundled templates, Gradle project generators, backend build service, and documentation created for Nova Builder belong exclusively to the Owner.
 
 ## 2. Protected Brand & Trademarks
-The following identifiers are claimed brand assets of the Owner:
 - **Name:** `Nova Builder`
 - **Tagline:** `Build Your Own Apps`
-- **Icon / Emblem:** The custom Royal Blue, Cyan, and Emerald Nova Builder cube-bracket emblem.
+- **Icon / Emblem:** The custom Royal Blue, Cyan, and Emerald Nova Builder emblem.
 
-## 3. Prohibited Brand Uses
-Without prior written permission from the Owner, you may **not**:
-- Publish a fork or modified APK/AAB using the name `Nova Builder` or a confusingly similar name.
-- Reuse the Nova Builder launcher icon or hero artwork in another app or storefront listing.
-- Imply official partnership, certification, or endorsement by NayaGramPlatform.
-- Monetize a rebranded clone via Google Play, subscriptions, or ad networks (including AdMob).
+## 3. Owner Rights (Google Play & Ads)
+As the exclusive copyright owner, **NayaGramPlatform** has unrestricted rights to:
+- Publish and update **Nova Builder** on Google Play Store and other app stores.
+- Monetize **Nova Builder** via **Google AdMob**, in-app ads, subscriptions, or paid plans.
+- Offer separate commercial/dual licenses when requested.
 
-## 4. Permitted References
-You may accurately state in text that you are studying or contributing to the official Nova Builder project, provided you clearly link back to the official repository and do not create brand confusion.
+## 4. Why GitHub Shows a Badge for `GPL-3.0` / `AGPL-3.0` vs Custom `LICENSE`
+GitHub automatically renders a `⚖️ <Name> license` badge ONLY when a `LICENSE` file matches a standard SPDX open-source template (such as `MIT`, `Apache-2.0`, `GPL-3.0`, or `AGPL-3.0`):
+- **Custom Proprietary / All-Rights-Reserved (`LICENSE`, current):** Strongest protection — **nobody may copy, reuse, or monetize your code without prior written permission**. GitHub does not assign an open-source badge to custom proprietary licenses (it simply displays the file).
+- **`GPL-3.0` / `AGPL-3.0` (Dual-License option):** Displays GitHub's `⚖️ GPL-3.0 license` or `⚖️ AGPL-3.0 license` badge and still lets the *Owner* publish on Google Play with Ads. **However**, under GPL/AGPL any third party *can* reuse the code without asking permission as long as they keep their derivative work open-source under the same GPL/AGPL license (though they still cannot use the `Nova Builder` name or logo).
 
-## 5. Why Standard Open Source Licenses Do Not Restrict Commercial Use
-Standard **OSI-approved Open Source licenses** (such as MIT, Apache 2.0, or GPL v3) explicitly require that software allow **commercial use, modification, and redistribution** (Criterion #6 of the Open Source Definition). Therefore, an OSI-approved license *cannot* forbid someone from publishing a commercial or ad-supported version.
+---
 
-To restrict commercial use, white-labeling, Play Store publishing, or AdMob monetization while still letting people read the source code, **Nova Builder uses a Source-Available Custom License with a Dual-Licensing option** rather than an OSI Open Source license.
+## বাংলা সারসংক্ষেপ
+- **বর্তমান `LICENSE` (Proprietary / All Rights Reserved):** সবচেয়ে বেশি সুরক্ষা দেয় — আপনার লিখিত অনুমতি ছাড়া কেউ কোড কপি বা ব্যবহার করতে পারবে না, এবং আপনি নিশ্চিন্তে Google Play Store ও AdMob বিজ্ঞাপন চালাতে পারবেন।
+- **কেন GitHub-এ `QalbeSalim`-এর মতো `⚖️ GPL-3.0 license` ব্যাজ আসেনি?** GitHub কেবল স্ট্যান্ডার্ড Open Source লাইসেন্সেই (`MIT`, `GPL-3.0`, `AGPL-3.0`) ওই ব্যাজটি দেখায়। `GPL-3.0` দিলে ব্যাজ দেখাবে ঠিকই, কিন্তু তখন যে কেউ অনুমতি ছাড়াই কোড নিয়ে ব্যবহার করতে পারবে (শর্ত: তাকেও GPL-3.0-এ সোর্স কোড ওপেন রাখতে হবে)।
+- **ব্র্যান্ড সুরক্ষা:** যেকোনো লাইসেন্সেই `Nova Builder` নাম, লোগো ও আইকন আপনার অনুমতি ছাড়া কেউ ব্যবহার করতে পারবে না।

@@ -2,6 +2,10 @@
 
 > **ভাষা নির্বাচন:** [English README](README.md) | **বাংলা (বর্তমান)**
 
+[![License: Proprietary - All Rights Reserved](https://img.shields.io/badge/License-All%20Rights%20Reserved-1D4ED8?style=for-the-badge)](LICENSE)
+[![Commercial & Ads: Owner Only](https://img.shields.io/badge/Play%20Store%20%26%20Ads-Owner%20Only-059669?style=for-the-badge)](TRADEMARK_AND_COPYRIGHT.md)
+[![Version](https://img.shields.io/badge/Version-1.0.0-0891B2?style=for-the-badge)](https://github.com/NayaGramPlatform/NovaBuilder)
+
 **Build Your Own Apps** — একটি আধুনিক, নিরাপদ ও মডিউলার Android App Development Platform। এখানে HTML, CSS, JavaScript অথবা Visual Builder ব্যবহার করে Android অ্যাপ ডিজাইন, লাইভ প্রিভিউ, প্রোজেক্ট ম্যানেজমেন্ট, GitHub CI/CD এবং AI কোডিং সহায়তা পাওয়া যায়।
 
 > **লাইসেন্স ও কপিরাইট নোটিশ:** Nova Builder একটি **Source-Available / Proprietary Custom License** ([`LICENSE`](LICENSE) এবং [`TRADEMARK_AND_COPYRIGHT.md`](TRADEMARK_AND_COPYRIGHT.md)) দ্বারা সংরক্ষিত। এটি **MIT বা কোনো Open Source লাইসেন্স নয়**।
