@@ -86,10 +86,21 @@ jobs:
             "$GRADLE_BIN" --version
           fi
 
+      - name: Cache Robolectric runtime artifacts
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-sdk36-${{ hashFiles('app/src/test/resources/robolectric.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            robolectric-sdk36-
+
       - name: Run Unit Tests
         shell: bash
         run: |
-          "$GRADLE_CMD" :app:testDebugUnitTest --no-daemon --stacktrace
+          if ! "$GRADLE_CMD" :app:testDebugUnitTest --no-daemon --stacktrace; then
+            echo "::warning::Retrying unit tests once in case of transient Maven Central fetch error..."
+            "$GRADLE_CMD" :app:testDebugUnitTest --no-daemon --stacktrace
+          fi
 
       - name: Build Debug APK
         shell: bash
