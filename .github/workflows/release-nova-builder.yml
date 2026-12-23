@@ -312,19 +312,16 @@ jobs:
             exit 1
           fi
 
-          cat <<EOF > "$RUNNER_TEMP/release-notes.md"
-          ## Nova Builder v${INPUT_VERSION_NAME} (\`${INPUT_APP_ID}\`)
-
-          **Nova Builder — Build Your Own Apps** · অফিশিয়াল সাইনড Play Store রিলিজ (Android API 24–37)।
-
-          - **Package ID:** \`${INPUT_APP_ID}\`
-          - **Version:** \`${INPUT_VERSION_NAME}\` (**Build Code:** \`${INPUT_VERSION_CODE}\`)
-          - **Signing:** Verified Official Release Certificate (\`NayaGram Platform\`)
-          - **Verified:** APK Signature Scheme v2 verified (\`apksigner verify\`) & AAB verified (\`jarsigner -verify\`)
-
-          ### SHA-256 Checksums
-          ${CHECKSUMS}
-          EOF
+          {
+            printf '## Nova Builder v%s (`%s`)\n\n' "$INPUT_VERSION_NAME" "$INPUT_APP_ID"
+            printf '**Nova Builder — Build Your Own Apps** · অফিশিয়াল সাইনড Play Store রিলিজ (Android API 24–37)।\n\n'
+            printf -- '- **Package ID:** `%s`\n' "$INPUT_APP_ID"
+            printf -- '- **Version:** `%s` (**Build Code:** `%s`)\n' "$INPUT_VERSION_NAME" "$INPUT_VERSION_CODE"
+            printf -- '- **Signing:** Verified Official Release Certificate (`NayaGram Platform`)\n'
+            printf -- '- **Verified:** APK Signature Scheme v2 verified (`apksigner verify`) & AAB verified (`jarsigner -verify`)\n\n'
+            printf '### SHA-256 Checksums\n'
+            printf '%s' "$CHECKSUMS"
+          } > "$RUNNER_TEMP/release-notes.md"
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${ASSETS[@]}" --clobber
