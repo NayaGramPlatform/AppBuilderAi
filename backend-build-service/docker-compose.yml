@@ -1,0 +1,21 @@
+services:
+  nova-build-worker:
+    build: .
+    container_name: nova-build-worker
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    env_file:
+      - .env
+    volumes:
+      - nova_artifacts:/var/lib/nova-artifacts
+    cpus: "2.0"
+    mem_limit: "4g"
+    security_opt:
+      - no-new-privileges:true
+    read_only: false
+    tmpfs:
+      - /tmp:size=2g
+
+volumes:
+  nova_artifacts:

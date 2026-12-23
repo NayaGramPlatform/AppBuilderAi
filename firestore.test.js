@@ -37,11 +37,16 @@ function validProjectPayload(uid, overrides = {}) {
     secondaryColorHex: "#0891B2",
     statusBarColorHex: "#0F287A",
     navBarColorHex: "#FFFFFF",
+    minSdk: 24,
+    displayMode: "edge_to_edge",
+    lightStatusBarIcons: false,
+    signingAlias: "upload",
+    signingConfigured: false,
     visualBlocksJson: "[]",
     requestedPermissions: "INTERNET,ACCESS_NETWORK_STATE",
     extraFolders: "assets,pages,components",
     status: "draft",
-    iconLabel: "NS",
+    iconLabel: "NB",
     createdAt: past,
     updatedAt: past,
     ...overrides,
@@ -156,6 +161,21 @@ test("Rejects cross-user access, ghost fields, immutable mutation, and invalid p
   await assertFails(
     aliceCol.doc("proj_bad_9").set(validProjectPayload(ALICE_UID, { navBarColorHex: "white" }))
   );
+  // Invalid Prompt 04 minSdk rejected (below 24 or above 35)
+  await assertFails(
+    aliceCol.doc("proj_bad_10").set(validProjectPayload(ALICE_UID, { minSdk: 21 }))
+  );
+  await assertFails(
+    aliceCol.doc("proj_bad_11").set(validProjectPayload(ALICE_UID, { minSdk: 40 }))
+  );
+  // Invalid Prompt 04 displayMode rejected
+  await assertFails(
+    aliceCol.doc("proj_bad_12").set(validProjectPayload(ALICE_UID, { displayMode: "floating_hack" }))
+  );
+  // Oversized signingAlias rejected
+  await assertFails(
+    aliceCol.doc("proj_bad_13").set(validProjectPayload(ALICE_UID, { signingAlias: "a".repeat(85) }))
+  );
 
   await assertSucceeds(aliceCol.doc("proj_imm").set(validProjectPayload(ALICE_UID)));
   // Mutating createdAt rejected
@@ -173,6 +193,34 @@ test("BuildLogs are owner-only and append-only", async () => {
   const logsCol = aliceDb.collection(`users/${ALICE_UID}/projects/proj_1/buildLogs`);
 
   await assertSucceeds(logsCol.doc("log_1").set(validBuildLogPayload(ALICE_UID, "proj_1")));
+  await assertSucceeds(
+    logsCol.doc("log_apk_ok").set(
+      validBuildLogPayload(ALICE_UID, "proj_1", {
+        buildType: "APK_BUILD",
+        status: "completed",
+        buildDurationMs: 42000,
+        artifactName: "app-debug.apk",
+        jobId: "job_abc123",
+      })
+    )
+  );
+  await assertSucceeds(
+    logsCol.doc("log_aab_cancel").set(
+      validBuildLogPayload(ALICE_UID, "proj_1", {
+        buildType: "AAB_BUILD",
+        status: "cancelled",
+        buildDurationMs: 5100,
+        jobId: "job_cancel01",
+      })
+    )
+  );
+  // Negative or oversized buildDurationMs rejected
+  await assertFails(
+    logsCol.doc("log_bad_dur").set(validBuildLogPayload(ALICE_UID, "proj_1", { buildDurationMs: -10 }))
+  );
+  await assertFails(
+    logsCol.doc("log_bad_dur2").set(validBuildLogPayload(ALICE_UID, "proj_1", { buildDurationMs: 9999999 }))
+  );
   await assertSucceeds(logsCol.get());
   // Updates forbidden (append-only)
   await assertFails(logsCol.doc("log_1").update({ summary: "tampered" }));

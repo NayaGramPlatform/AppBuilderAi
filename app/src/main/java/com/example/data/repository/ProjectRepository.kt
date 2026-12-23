@@ -26,8 +26,9 @@ import kotlinx.coroutines.tasks.await
 
 private val HEX_COLOR_REGEX = Regex("^#[0-9a-fA-F]{6}$")
 private val ALLOWED_ORIENTATIONS = setOf("portrait", "landscape", "sensor")
+private val ALLOWED_DISPLAY_MODES = setOf("standard", "fullscreen", "immersive", "edge_to_edge")
 private val ALLOWED_STATUSES = setOf("draft", "validated", "exported")
-private val ALLOWED_LOG_STATUSES = setOf("passed", "warning", "failed")
+private val ALLOWED_LOG_STATUSES = setOf("passed", "warning", "failed", "queued", "preparing", "building", "completed", "cancelled")
 
 class ProjectRepository(private val db: FirebaseFirestore) {
 
@@ -132,9 +133,12 @@ class ProjectRepository(private val db: FirebaseFirestore) {
 
             val safeName = project.name.trim().take(60).ifBlank { "Untitled App" }
             val safePackage = project.packageName.trim().take(100)
-                .ifBlank { "com.ngappbuilder.app" }
+                .ifBlank { "com.novabuilder.app" }
             val safeVersionName = project.versionName.trim().take(30).ifBlank { "1.0.0" }
             val safeVersionCode = project.versionCode.coerceIn(1L, 999999L)
+            val safeMinSdk = project.minSdk.coerceIn(24L, 35L)
+            val safeDisplayMode = project.displayMode.takeIf { it in ALLOWED_DISPLAY_MODES } ?: "standard"
+            val safeSigningAlias = project.signingAlias.trim().take(80)
             val safeFramework = ProjectFramework.fromRaw(project.framework).name
             val safeOrientation = project.orientation.takeIf { it in ALLOWED_ORIENTATIONS } ?: "portrait"
             val safeStatus = project.status.takeIf { it in ALLOWED_STATUSES } ?: "draft"
@@ -167,6 +171,11 @@ class ProjectRepository(private val db: FirebaseFirestore) {
                 "secondaryColorHex" to sanitizeHex(project.secondaryColorHex, "#0891B2"),
                 "statusBarColorHex" to sanitizeHex(project.statusBarColorHex, "#0F287A"),
                 "navBarColorHex" to sanitizeHex(project.navBarColorHex, "#FFFFFF"),
+                "minSdk" to safeMinSdk,
+                "displayMode" to safeDisplayMode,
+                "lightStatusBarIcons" to project.lightStatusBarIcons,
+                "signingAlias" to safeSigningAlias,
+                "signingConfigured" to project.signingConfigured,
                 "visualBlocksJson" to project.visualBlocksJson.take(60000).ifBlank { "[]" },
                 "requestedPermissions" to safePermissions,
                 "extraFolders" to safeFolders,
@@ -195,9 +204,12 @@ class ProjectRepository(private val db: FirebaseFirestore) {
 
             val safeName = project.name.trim().take(60).ifBlank { "Untitled App" }
             val safePackage = project.packageName.trim().take(100)
-                .ifBlank { "com.ngappbuilder.app" }
+                .ifBlank { "com.novabuilder.app" }
             val safeVersionName = project.versionName.trim().take(30).ifBlank { "1.0.0" }
             val safeVersionCode = project.versionCode.coerceIn(1L, 999999L)
+            val safeMinSdk = project.minSdk.coerceIn(24L, 35L)
+            val safeDisplayMode = project.displayMode.takeIf { it in ALLOWED_DISPLAY_MODES } ?: "standard"
+            val safeSigningAlias = project.signingAlias.trim().take(80)
             val safeFramework = ProjectFramework.fromRaw(project.framework).name
             val safeOrientation = project.orientation.takeIf { it in ALLOWED_ORIENTATIONS } ?: "portrait"
             val safeStatus = project.status.takeIf { it in ALLOWED_STATUSES } ?: "draft"
@@ -228,6 +240,11 @@ class ProjectRepository(private val db: FirebaseFirestore) {
                 "secondaryColorHex" to sanitizeHex(project.secondaryColorHex, "#0891B2"),
                 "statusBarColorHex" to sanitizeHex(project.statusBarColorHex, "#0F287A"),
                 "navBarColorHex" to sanitizeHex(project.navBarColorHex, "#FFFFFF"),
+                "minSdk" to safeMinSdk,
+                "displayMode" to safeDisplayMode,
+                "lightStatusBarIcons" to project.lightStatusBarIcons,
+                "signingAlias" to safeSigningAlias,
+                "signingConfigured" to project.signingConfigured,
                 "visualBlocksJson" to project.visualBlocksJson.take(60000).ifBlank { "[]" },
                 "requestedPermissions" to safePermissions,
                 "extraFolders" to safeFolders,
@@ -292,7 +309,10 @@ class ProjectRepository(private val db: FirebaseFirestore) {
         summary: String,
         logText: String,
         errorCount: Int,
-        warningCount: Int
+        warningCount: Int,
+        buildDurationMs: Long = 0L,
+        artifactName: String = "",
+        jobId: String = ""
     ): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/projects/$projectId/buildLogs"
         return try {
@@ -311,6 +331,9 @@ class ProjectRepository(private val db: FirebaseFirestore) {
                 "logText" to logText.take(25000),
                 "errorCount" to errorCount.coerceIn(0, 1000).toLong(),
                 "warningCount" to warningCount.coerceIn(0, 1000).toLong(),
+                "buildDurationMs" to buildDurationMs.coerceIn(0L, 3_600_000L),
+                "artifactName" to artifactName.trim().take(120),
+                "jobId" to jobId.trim().take(80),
                 "createdAt" to FieldValue.serverTimestamp()
             )
             docRef.set(payload).await()

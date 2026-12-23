@@ -1,81 +1,76 @@
 # Nova Builder
 
-**Build Your Own Apps** — A modular, extensible Android App Development Platform designed to take creators from HTML/CSS/JS ideas to real, buildable Android projects with live preview, GitHub integration, and an AI-powered Smart Error Assistant.
+**Build Your Own Apps** — A modular, extensible Android App Development Platform taking creators from HTML/CSS/JS ideas or visual blocks to real, buildable Android Gradle projects with live sandboxed preview, isolated remote build service architecture, secure signing vault, GitHub CI/CD integration, and an AI-powered Smart Error Assistant.
 
-> **License Notice (Draft — Not Legal Advice):** Nova Builder uses a **Source-Available Custom License** with a Dual-Licensing path ([`LICENSE`](LICENSE) & [`TRADEMARK_AND_COPYRIGHT.md`](TRADEMARK_AND_COPYRIGHT.md)). It is **not** an OSI-approved Open Source license. Commercial use, Play Store publication, rebranding, and AdMob monetization require prior written permission from the Owner. Legal terms should be reviewed by qualified counsel before public commercial launch.
+> **License Notice (Draft — Not Legal Advice):** Nova Builder uses a **Source-Available Custom License** with a Dual-Licensing path ([`LICENSE`](LICENSE) & [`TRADEMARK_AND_COPYRIGHT.md`](TRADEMARK_AND_COPYRIGHT.md)). It is **not** an OSI-approved Open Source license. Commercial use, Play Store publication, rebranding, and AdMob monetization require prior written permission from the Owner.
 
 ---
 
-## Architecture Overview (Phase 03)
+## Architecture Overview (Phase 04 — Core Engine & Build Infrastructure)
 
-Nova Builder separates responsibilities cleanly so new runtime engines (Flutter, React Native) and dedicated cloud build servers can be plugged in without rewriting the studio UI (official repo: `https://github.com/NayaGramPlatform/NovaBuilder`):
+Official repository: `https://github.com/NayaGramPlatform/NovaBuilder`
 
 ```text
-app/src/main/java/com/example/
-├── firebase/            # App Check initialization & structured Firestore error logging
-├── data/
-│   ├── core/            # Extensible FrameworkAdapter interface & FrameworkRegistry
-│   ├── editor/          # CodeEditorEngine (syntax highlight, format, auto-close, find/replace, undo/redo)
-│   ├── model/           # Firestore-aligned data models & sealed UI states
-│   ├── repository/      # User-isolated Firestore CRUD (projects & build logs)
-│   ├── assets/          # Path-confined File & Folder Manager + broken reference detector
-│   ├── builder/         # ProjectValidator, VisualBuilderEngine & Android Gradle ZIP Exporter
-│   ├── github/          # Retrofit GitHub API (repo create, branches, pull/push, history)
-│   ├── security/        # Android Keystore AES-256-GCM local token vault
-│   ├── templates/       # 11+ ready-made responsive templates, UI blocks & roadmap
-│   └── ai/              # Firebase AI Logic (Gemini) streaming error & code assistant
-└── ui/
-    ├── theme/           # Royal Blue, Cyan, White, Emerald & subtle Purple M3 design system
-    ├── auth/            # Google Sign-In via Jetpack Credential Manager
-    ├── components/      # VisualBuilderPane, FileManagerPane, New Project, Templates, Roadmap
-    ├── screens/         # Dashboard, Code/Visual/Files Editor, Sandboxed Preview, Build Center, AI Help
-    └── viewmodel/       # Lifecycle-aware BuilderViewModel with debounced Auto-Save
+├── backend-build-service/   # Isolated Node.js APK/AAB build API, FIFO queue, worker, Dockerfile & tests
+└── app/src/main/java/com/example/
+    ├── firebase/            # App Check initialization & structured Firestore error logging
+    ├── data/
+    │   ├── core/            # Extensible FrameworkAdapter interface & FrameworkRegistry
+    │   ├── editor/          # CodeEditorEngine (syntax highlight, format, auto-close, find/replace, undo/redo)
+    │   ├── model/           # Firestore-aligned models (AppProject, ActiveBuildJob, BuildLog, DisplayMode)
+    │   ├── repository/      # User-isolated Firestore CRUD (projects & append-only build logs)
+    │   ├── assets/          # Path-confined File & Folder Manager + broken reference detector + cleanup
+    │   ├── builder/         # ProjectValidator, BuildEngine, ProjectZipImporter, VisualBuilderEngine & AndroidProjectExporter
+    │   ├── build/           # RemoteBuildClient (HTTPS-enforced client for backend-build-service)
+    │   ├── github/          # Retrofit GitHub API (repo create, branches, pull/push, history)
+    │   ├── security/        # Android Keystore AES-256-GCM vault (SecureTokenStore, SigningCredentialStore)
+    │   ├── templates/       # 11+ ready-made responsive templates, UI blocks & roadmap
+    │   └── ai/              # Firebase AI Logic (Gemini) streaming error & code assistant
+    └── ui/
+        ├── theme/           # Royal Blue, Cyan, White, Emerald & subtle Purple M3 design system
+        ├── auth/            # Google Sign-In via Jetpack Credential Manager
+        ├── components/      # VisualBuilderPane, FileManagerPane, New Project, Templates, Roadmap
+        ├── screens/         # Dashboard, Code/Visual/Files Editor, Sandboxed Preview, Build Center, AI Help
+        └── viewmodel/       # Lifecycle-aware BuilderViewModel with debounced Auto-Save & job polling
 ```
 
 ---
 
-## Phase 01, Phase 02 & Phase 03 Capabilities
+## Capability Status Matrix (Honest Implementation Status)
 
-| Area | Implemented Features |
-| :--- | :--- |
-| **Advanced Code Editor** | HTML/CSS/JS/JSON syntax highlighting, auto-indentation & formatter, auto-closing brackets/quotes/HTML tags, line numbers, Search & Replace (match case + replace all), Undo/Redo stack, Copy/Cut/Paste, multiple file tabs (including custom project files), Auto-Save toggle (debounced) & Manual Save, quick symbol bar, autocomplete suggestion chips, and live error/warning indicators. |
-| **Live Preview System** | Strictly sandboxed `WebView` (`allowFileAccess = false`, `allowContentAccess = false`, mixed content disabled, no JS bridge), **Mobile / Tablet / Desktop / Full** viewports, fullscreen overlay toggle, Auto-Update toggle, manual refresh, and live JS error console. |
-| **Visual App Builder** | Component palette (`Navigation`, `Text`, `Button`, `Image`, `Input`, `Card`, `Container`), reorderable canvas (move up/down, duplicate, delete), live styled preview, **Properties Panel** (text, colors, font size, border width, corner radius, shadow, padding, alignment), persisted JSON state, and one-tap **Sync Code** directly into `index.html` & `styles.css`. |
-| **Project File Manager** | Create folders & text files, open extra `.html/.css/.js/.json` files directly inside the Code Editor, rename, duplicate, delete **with confirmation dialog**, zero-permission Photo Picker & file upload, JSON backup export/import, and automatic **broken local file reference detection**. |
-| **Ready-Made Templates** | All 11 requested templates (+ bonus Daily Task & Focus): Blank HTML Project, Business Website, Portfolio Website, Educational App, Islamic Learning App, News & Blog App, E-commerce UI Template, Calculator App, Notes App, Quiz App, and Dashboard Template — filterable by category. |
-| **App Customization** | App Name, Icon Label, Package Name, Version Name/Code, Primary/Secondary/Splash/Status Bar/Navigation Bar hex colors, Screen Orientation (`portrait`/`landscape`/`sensor`), Android permissions selector, and exported `colors.xml` + `themes.xml` + `ng-appbuilder.json`. |
-| **GitHub CI/CD & AI** | Encrypted on-device PAT, repo/branch management, commit history, AI debugging assistant (Firebase AI Logic Gemini, Bengali & English), and resilient `.github/workflows/build-ng-appbuilder.yml` that detects `./gradlew` or falls back cleanly to system Gradle `9.3.1` when wrapper binaries are absent. |
-
----
-
-## Android Build System — Honest Status & Infrastructure Requirements
-
-Native binary compilation (`.apk` / `.aab`) **does not run directly inside the Android client device** because executing arbitrary Gradle/Android SDK builds on-device is unsafe and resource-prohibitive.
-
-- **Working Now:**
-  - Real static code & Android manifest validation with detailed error/warning logs.
-  - Real export of a complete, Android Studio-compatible Gradle Kotlin DSL project ZIP (`MainActivity.kt`, `AndroidManifest.xml`, `colors.xml`, `themes.xml`, `splash_background.xml`, permissions, assets, and bundled HTML/CSS/JS).
-  - Automated `.github/workflows/build-android.yml` generation so pushing to GitHub triggers real `assembleDebug` (APK) and `bundleRelease` (AAB) artifacts on GitHub Actions runners.
-- **Required for Dedicated In-Platform Cloud Builds (Future Backend Phase):**
-  - Containerized build server (Docker/Kubernetes with strict CPU, memory, network, and timeout isolation per build job).
-  - Pre-installed JDK 17/21, Android SDK Command-Line Tools, Build-Tools, and Gradle cache.
-  - Authenticated job queue, signed artifact storage (release keystore vault), and webhook streaming back to the mobile studio.
+| Capability | Status | Details |
+| :--- | :--- | :--- |
+| **Advanced Code Editor & Visual Builder** | **Implemented** | Multi-tab HTML/CSS/JS/JSON editor, syntax highlighting, find/replace, undo/redo, auto-save, visual block canvas, properties panel, and synced code preview reload. |
+| **Sandboxed Live Preview** | **Implemented** | Isolated `WebView` (`allowFileAccess = false`, `allowContentAccess = false`, no JS bridge), Mobile/Tablet/Desktop/Full viewports, JS console capture. |
+| **App Configuration Studio** | **Implemented** | App name, icon badge & Photo Picker app icon asset upload, package ID (reserves `org.nayagram.novabuilder` for the platform itself), version name/code, `minSdk` (API 24–35), `displayMode` (`standard`/`fullscreen`/`immersive`/`edge_to_edge`), `lightStatusBarIcons`, all 5 hex colors validated, orientation, and least-privilege permissions. |
+| **Core Build Engine & Dashboard** | **Implemented** | `BuildEngine` orchestrating full config/manifest/code validation, per-stage status accuracy, APK/AAB target selector, SHA-256 archive checksums, live job status (`Queued`, `Preparing`, `Building`, `Completed`, `Failed`, `Cancelled`), cancellation, build duration, and artifact history. |
+| **Project ZIP Export & Import** | **Implemented** | Exports full Android Gradle Kotlin DSL project (`nova-builder.json`, `themes.xml`, `MainActivity.kt` with `WindowInsetsControllerCompat`, env-var `signingConfigs`, SDK 35 `.github/workflows/build-android.yml`). Imports ZIP safely with zip-slip protection, entry/size limits, and signing-file exclusion (supports legacy `ng-appbuilder.json`). |
+| **Secure App Signing Vault** | **Implemented** | Per-project keystore stored inside `noBackupFilesDir/nova_signing/` (excluded from backups & Firestore) with store/key passwords encrypted via Android Keystore AES-256-GCM. Explicit overwrite confirmation prevents silently replacing an existing signing identity. |
+| **Backend Build Service Blueprint** | **Implemented (Self-Hosted)** | Complete `/backend-build-service/` service with timing-safe Bearer auth, FIFO queue, timeout/abort handling, `spawn(..., { shell: false })`, zip-slip checks, minimal allowlisted worker env, mandatory temp workspace cleanup, `Dockerfile`, `docker-compose.yml`, and automated tests. |
+| **In-App Binary APK/AAB Compilation** | **Requires External Server / CI** | Does **not** compile locally on the phone. Real APK/AAB binaries are produced either by pushing the exported project to **GitHub Actions** or deploying `/backend-build-service/` on a Linux/Docker host with Android SDK 35 + Gradle + HTTPS TLS. When unconfigured, the app reports honest status and never fakes APK/AAB builds. |
 
 ---
 
-## Security Practices
-- Zero hardcoded API keys, GitHub tokens, passwords, or secrets in source code.
-- Optional user-supplied GitHub tokens are encrypted locally with **Android Keystore (AES-256-GCM)** and are never written to Firestore or logs.
-- User data is strictly isolated per Google account via Firestore Security Rules (`users/{userId}/projects/...`).
-- Local project file operations enforce canonical path confinement to block directory traversal.
-- Live Preview WebView runs in a strict sandbox with zero access to platform secrets, tokens, or private files.
-- `android:allowBackup="false"` prevents unintended cloud backup of local app-private files.
-- **Important:** Never commit or paste personal access tokens into chat or source files. If a token was ever shared, revoke and rotate it immediately in GitHub Settings.
+## Backend Build Service Environment Variables
+
+See [`backend-build-service/.env.example`](backend-build-service/.env.example):
+- `BUILD_API_TOKEN` — Required strong secret used as `Authorization: Bearer <token>`.
+- `ALLOWED_ORIGINS` — Optional comma-separated CORS allowlist (empty for mobile-only).
+- `PORT` — Default `8787`.
+- `MAX_CONCURRENT_BUILDS`, `MAX_QUEUE_SIZE`, `BUILD_TIMEOUT_MS`, `ARTIFACT_DIR`.
+- Optional runtime signing secrets (never commit keystores): `KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
 
 ---
 
-## Verification
-- Firestore Security Rules unit tests: `FIRESTORE_EMULATOR_HOST="127.0.0.1:8085" node --test firestore.test.js`
-- Android Unit Tests: `./gradlew :app:testDebugUnitTest`
-- Build Verification: `compile_applet` / `./gradlew :app:assembleDebug`
+## Important Note on Platform Package ID (`org.nayagram.novabuilder`)
 
+- **Generated user apps:** `ProjectValidator` reserves `org.nayagram.novabuilder` so user-built apps cannot collide with Nova Builder itself.
+- **Nova Builder host app:** `app/build.gradle.kts` currently retains `applicationId = "com.aistudio.ngappbuilder.vqmtkz"` because it is bound to the provisioned Firebase project (`app/google-services.json`). Switching `applicationId` to `org.nayagram.novabuilder` requires registering a new Android app entry + SHA-1/SHA-256 OAuth client in Firebase Console and updating `app/google-services.json`.
+
+---
+
+## Verification Commands
+- Backend queue & path-safety tests: `node --test backend-build-service/test/queue.test.js`
+- Firestore Security Rules tests: `FIRESTORE_EMULATOR_HOST="127.0.0.1:8085" node --test firestore.test.js`
+- Android Unit & Robolectric tests: `./gradlew :app:testDebugUnitTest --no-daemon`
+- Build check: `compile_applet`

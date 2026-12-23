@@ -342,6 +342,85 @@ class LocalAssetManager(private val context: Context) {
         }
     }
 
+    suspend fun readBytesFromUri(uri: Uri, maxBytes: Long = 25L * 1024L * 1024L): Result<ByteArray> =
+        withContext(Dispatchers.IO) {
+            try {
+                val stream = context.contentResolver.openInputStream(uri)
+                    ?: return@withContext Result.failure(Exception("Could not open selected file."))
+                val out = java.io.ByteArrayOutputStream()
+                stream.use { src ->
+                    val buf = ByteArray(8192)
+                    var total = 0L
+                    while (true) {
+                        val read = src.read(buf)
+                        if (read == -1) break
+                        total += read
+                        if (total > maxBytes) {
+                            return@withContext Result.failure(
+                                Exception("Selected file exceeds ${maxBytes / (1024 * 1024)} MB limit.")
+                            )
+                        }
+                        out.write(buf, 0, read)
+                    }
+                }
+                Result.success(out.toByteArray())
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
+    suspend fun writeExtractedProjectFile(
+        projectId: String,
+        relativePath: String,
+        bytes: ByteArray
+    ): Result<LocalAsset> = withContext(Dispatchers.IO) {
+        try {
+            val root = projectAssetsDir(projectId).canonicalFile
+            val cleanedSegments = relativePath
+                .replace('\\', '/')
+                .split('/')
+                .filter { it.isNotBlank() && it != "." }
+            if (cleanedSegments.isEmpty() || cleanedSegments.any { it == ".." }) {
+                return@withContext Result.failure(SecurityException("Unsafe archive path: $relativePath"))
+            }
+            val safePath = cleanedSegments.joinToString("/") { seg ->
+                seg.replace(Regex("[^a-zA-Z0-9._-]"), "_").trimStart('.')
+                    .ifBlank { "file" }
+            }
+            val target = File(root, safePath).canonicalFile
+            if (!target.path.startsWith(root.path + File.separator)) {
+                return@withContext Result.failure(SecurityException("Archive path escaped project directory."))
+            }
+            target.parentFile?.mkdirs()
+            target.writeBytes(bytes)
+            val rel = target.canonicalFile.path.removePrefix(root.path + File.separator).replace('\\', '/')
+            Result.success(
+                LocalAsset(
+                    name = rel,
+                    relativePath = rel,
+                    mimeType = guessMime(target.name),
+                    sizeBytes = target.length(),
+                    absolutePath = target.absolutePath
+                )
+            )
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteProjectDirectory(projectId: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val safeProject = projectId.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+            if (safeProject.isBlank()) return@withContext false
+            val baseDir = File(context.filesDir, "ng_assets").canonicalFile
+            val dir = File(baseDir, safeProject).canonicalFile
+            if (!dir.path.startsWith(baseDir.path + File.separator)) return@withContext false
+            if (dir.exists()) dir.deleteRecursively() else true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun queryDisplayName(uri: Uri): String? =
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(0) else null

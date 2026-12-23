@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,23 +28,32 @@ import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.FolderZip
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,15 +61,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.build.BuildServerHealth
+import com.example.data.builder.BuildEngine
+import com.example.data.builder.ProjectValidator
 import com.example.data.github.GitHubCommitSummary
+import com.example.data.model.ActiveBuildJob
 import com.example.data.model.AppProject
 import com.example.data.model.BuildLog
 import com.example.data.model.BuildStage
 import com.example.data.model.BuildType
+import com.example.data.model.DisplayMode
 import com.example.data.model.LogSeverity
 import com.example.data.model.SupportedAndroidPermissions
 import com.example.data.model.UiState
 import com.example.data.model.ValidationReport
+import com.example.data.security.SigningIdentitySummary
 import com.example.ui.theme.CodeEditorBgDark
 import com.example.ui.theme.CyanBright
 import com.example.ui.theme.EmeraldBright
@@ -72,6 +89,13 @@ fun BuildCenterScreen(
     validationReport: ValidationReport?,
     buildStages: List<BuildStage>,
     buildLogsState: UiState<List<BuildLog>>,
+    activeBuildJob: ActiveBuildJob?,
+    buildServerUrl: String,
+    buildServerTokenSaved: Boolean,
+    buildServerHealth: BuildServerHealth?,
+    isBuildServerBusy: Boolean,
+    buildServerFeedback: String?,
+    signingSummary: SigningIdentitySummary,
     isGitHubBusy: Boolean,
     gitHubTokenSaved: Boolean,
     gitHubUserLogin: String?,
@@ -81,8 +105,18 @@ fun BuildCenterScreen(
     onUpdateProject: ((AppProject) -> AppProject) -> Unit,
     onSaveProject: () -> Unit,
     onValidate: (BuildType) -> Unit,
+    onSubmitBuild: (BuildType) -> Unit,
+    onCancelActiveBuild: () -> Unit,
+    onDismissActiveBuild: () -> Unit,
+    onSaveBuildServerConfig: (String, String) -> Unit,
+    onClearBuildServerConfig: () -> Unit,
+    onTestBuildServerHealth: () -> Unit,
+    onSaveSigningIdentity: (Uri, String, String, String, Boolean) -> Unit,
+    onClearSigningIdentity: () -> Unit,
     onTogglePermission: (String, Boolean) -> Unit,
     onExportZip: (Uri) -> Unit,
+    onImportZip: (Uri) -> Unit,
+    onImportAppIcon: (Uri) -> Unit,
     onSaveGitHubToken: (String) -> Unit,
     onClearGitHubToken: () -> Unit,
     onCreateGitHubRepo: (String, Boolean) -> Unit,
@@ -92,52 +126,83 @@ fun BuildCenterScreen(
     onExportGitHub: (String, String, String) -> Unit,
     onAskAiErrors: () -> Unit
 ) {
+    var selectedTarget by remember { mutableStateOf(BuildType.APK_BUILD) }
+
     val zipExporter = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip")
-    ) { uri ->
-        if (uri != null) onExportZip(uri)
-    }
+    ) { uri -> if (uri != null) onExportZip(uri) }
+
+    val zipImporter = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) onImportZip(uri) }
+
+    val iconPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri -> if (uri != null) onImportAppIcon(uri) }
 
     val buildLogs = (buildLogsState as? UiState.Success)?.data.orEmpty()
+    val pkgReservedError = project != null && ProjectValidator.isReservedPackage(project.packageName)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Real APK / AAB Pipeline Banner + Honest Server Disclosure
+        // Core Build Dashboard Banner
         item {
             Card(
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Build, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "Android APK & AAB Build Pipeline",
+                            "Nova Builder — Build Engine",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
                     Text(
-                        "Exports a complete Gradle Kotlin DSL project with splash screen, selected permissions, and GitHub Actions workflow (.github/workflows/build-android.yml). Binary APK/AAB compilation runs on GitHub Actions or an external isolated build server (not directly inside this phone app).",
+                        if (buildServerUrl.isBlank()) {
+                            "Remote build server not configured. Run static validation & export a complete Gradle project ZIP for GitHub Actions, or connect an HTTPS backend-build-service instance below."
+                        } else {
+                            "Remote build server configured. Select APK or AAB target to submit an isolated build job, or export the Gradle project ZIP."
+                        },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.88f)
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f)
                     )
+
                     if (project != null) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = selectedTarget == BuildType.APK_BUILD,
+                                onClick = { selectedTarget = BuildType.APK_BUILD },
+                                label = { Text("APK (Debug)") },
+                                modifier = Modifier.testTag("target_apk_chip")
+                            )
+                            FilterChip(
+                                selected = selectedTarget == BuildType.AAB_BUILD,
+                                onClick = { selectedTarget = BuildType.AAB_BUILD },
+                                label = { Text("AAB (Release)") },
+                                modifier = Modifier.testTag("target_aab_chip")
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
-                                onClick = { onValidate(BuildType.APK_CONFIG) },
-                                modifier = Modifier.weight(1f).height(48.dp).testTag("validate_project_button")
+                                onClick = { onSubmitBuild(selectedTarget) },
+                                enabled = !isBuildServerBusy && !pkgReservedError,
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("submit_build_button")
                             ) {
-                                Text("Run Audit")
+                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(if (buildServerUrl.isBlank()) "Run Audit" else "Start Build")
                             }
                             Button(
                                 onClick = {
-                                    val slug = project.name.lowercase().replace(Regex("[^a-z0-9]+"), "_").ifBlank { "ng_app" }
+                                    val slug = project.name.lowercase().replace(Regex("[^a-z0-9]+"), "_").ifBlank { "nova_app" }
                                     zipExporter.launch("${slug}_android.zip")
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = EmeraldBright),
@@ -149,21 +214,48 @@ fun BuildCenterScreen(
                             }
                         }
                     }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (project != null) {
+                            OutlinedButton(
+                                onClick = { onValidate(BuildType.VALIDATION) },
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("validate_project_button")
+                            ) {
+                                Text("Validate Only")
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = { zipImporter.launch(arrayOf("application/zip", "application/octet-stream")) },
+                            modifier = Modifier.weight(1f).height(48.dp).testTag("import_zip_button")
+                        ) {
+                            Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Import ZIP")
+                        }
+                    }
                 }
             }
         }
 
-        // Build Progress / Stage Stepper
+        // Active Remote Build Job Status Card
+        if (activeBuildJob != null) {
+            item {
+                ActiveBuildJobCard(
+                    job = activeBuildJob,
+                    onCancel = onCancelActiveBuild,
+                    onDismiss = onDismissActiveBuild
+                )
+            }
+        }
+
+        // Validation Stages Stepper
         if (buildStages.isNotEmpty()) {
             item {
                 Card(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Build Pipeline Stages", style = MaterialTheme.typography.titleMedium)
                         buildStages.forEachIndexed { idx, stage ->
                             val (icon, tint) = when {
@@ -174,11 +266,7 @@ fun BuildCenterScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(10.dp))
-                                Text(
-                                    text = "${idx + 1}. ${stage.label}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                                Text("${idx + 1}. ${stage.label}", style = MaterialTheme.typography.bodyMedium)
                             }
                         }
                     }
@@ -186,23 +274,20 @@ fun BuildCenterScreen(
             }
         }
 
-        // App Configuration & Splash Screen Settings
+        // App Configuration Studio
         if (project != null) {
             item {
                 Card(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("App Settings & Splash Screen", style = MaterialTheme.typography.titleMedium)
+                            Text("App Configuration Studio", style = MaterialTheme.typography.titleMedium)
                             TextButton(onClick = onSaveProject, modifier = Modifier.height(48.dp)) {
                                 Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
@@ -221,18 +306,39 @@ fun BuildCenterScreen(
                             OutlinedTextField(
                                 value = project.iconLabel,
                                 onValueChange = { v -> onUpdateProject { it.copy(iconLabel = v.filter { c -> c.isLetterOrDigit() }.uppercase().take(2)) } },
-                                label = { Text("Icon") },
+                                label = { Text("Badge") },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )
                         }
+
+                        OutlinedButton(
+                            onClick = { iconPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("pick_app_icon_button")
+                        ) {
+                            Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Upload App Icon Image (Photo Picker)")
+                        }
+
                         OutlinedTextField(
                             value = project.packageName,
                             onValueChange = { v -> onUpdateProject { it.copy(packageName = v.take(100)) } },
-                            label = { Text("Package Name (Application ID)") },
+                            label = { Text("Generated App Package ID") },
+                            isError = pkgReservedError,
+                            supportingText = {
+                                Text(
+                                    if (pkgReservedError) {
+                                        "Reserved for Nova Builder itself. Choose a unique ID for your app."
+                                    } else {
+                                        "Independent from Nova Builder (${ProjectValidator.RESERVED_PLATFORM_PACKAGE})."
+                                    }
+                                )
+                            },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().testTag("package_name_input")
                         )
+
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedTextField(
                                 value = project.versionName,
@@ -252,6 +358,38 @@ fun BuildCenterScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
+
+                        Text("Minimum Android SDK", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(listOf(24L, 26L, 28L, 30L, 33L, 35L)) { api ->
+                                FilterChip(
+                                    selected = project.minSdk == api,
+                                    onClick = { onUpdateProject { it.copy(minSdk = api) } },
+                                    label = { Text("API $api") },
+                                    modifier = Modifier.testTag("minsdk_chip_$api")
+                                )
+                            }
+                        }
+
+                        Text("Display Mode", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(DisplayMode.entries) { mode ->
+                                FilterChip(
+                                    selected = project.displayMode == mode.id,
+                                    onClick = {
+                                        onUpdateProject {
+                                            it.copy(
+                                                displayMode = mode.id,
+                                                fullscreenEnabled = mode == DisplayMode.FULLSCREEN || mode == DisplayMode.IMMERSIVE
+                                            )
+                                        }
+                                    },
+                                    label = { Text(mode.label) },
+                                    modifier = Modifier.testTag("display_mode_${mode.id}")
+                                )
+                            }
+                        }
+
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedTextField(
                                 value = project.themeColorHex,
@@ -291,64 +429,51 @@ fun BuildCenterScreen(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth().testTag("navbar_color_input")
                         )
+
                         Text("Screen Orientation", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("portrait" to "Portrait", "landscape" to "Landscape", "sensor" to "Auto").forEach { (id, label) ->
-                                androidx.compose.material3.FilterChip(
+                                FilterChip(
                                     selected = project.orientation == id,
                                     onClick = { onUpdateProject { it.copy(orientation = id) } },
                                     label = { Text(label) }
                                 )
                             }
                         }
-                        SettingSwitchRow(
-                            label = "Enable JavaScript Runtime",
-                            checked = project.jsEnabled,
-                            onCheckedChange = { c -> onUpdateProject { it.copy(jsEnabled = c) } }
-                        )
-                        SettingSwitchRow(
-                            label = "Allow Pinch Zoom",
-                            checked = project.zoomEnabled,
-                            onCheckedChange = { c -> onUpdateProject { it.copy(zoomEnabled = c) } }
-                        )
-                        SettingSwitchRow(
-                            label = "Fullscreen Activity Mode",
-                            checked = project.fullscreenEnabled,
-                            onCheckedChange = { c -> onUpdateProject { it.copy(fullscreenEnabled = c) } }
-                        )
+
+                        SettingSwitchRow("Light Status Bar Icons", project.lightStatusBarIcons) { c ->
+                            onUpdateProject { it.copy(lightStatusBarIcons = c) }
+                        }
+                        SettingSwitchRow("Enable JavaScript Runtime", project.jsEnabled) { c ->
+                            onUpdateProject { it.copy(jsEnabled = c) }
+                        }
+                        SettingSwitchRow("Allow Pinch Zoom", project.zoomEnabled) { c ->
+                            onUpdateProject { it.copy(zoomEnabled = c) }
+                        }
                     }
                 }
             }
 
-            // Android Permissions Configuration
+            // Permissions
             item {
                 val selectedSet = SupportedAndroidPermissions.parse(project.requestedPermissions)
                 Card(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(8.dp))
                             Text("Android Permissions", style = MaterialTheme.typography.titleMedium)
                         }
-                        Text(
-                            "Follow least-privilege rules. Sensitive permissions require runtime prompts and Play Store disclosure.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                         SupportedAndroidPermissions.all.forEach { perm ->
-                            val checked = perm.id in selectedSet
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Checkbox(
-                                    checked = checked,
+                                    checked = perm.id in selectedSet,
                                     onCheckedChange = { enabled -> onTogglePermission(perm.id, enabled) },
                                     modifier = Modifier.testTag("perm_checkbox_${perm.id.lowercase()}")
                                 )
@@ -357,10 +482,7 @@ fun BuildCenterScreen(
                                         Text(perm.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                                         if (perm.sensitive) {
                                             Spacer(Modifier.width(6.dp))
-                                            Surface(
-                                                shape = RoundedCornerShape(6.dp),
-                                                color = StatusWarning.copy(alpha = 0.16f)
-                                            ) {
+                                            Surface(shape = RoundedCornerShape(6.dp), color = StatusWarning.copy(alpha = 0.16f)) {
                                                 Text(
                                                     "Sensitive",
                                                     style = MaterialTheme.typography.labelSmall,
@@ -370,17 +492,37 @@ fun BuildCenterScreen(
                                             }
                                         }
                                     }
-                                    Text(
-                                        perm.description,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    Text(perm.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
                     }
                 }
             }
+        }
+
+        // Secure Release Signing Studio
+        item {
+            SecureSigningCard(
+                projectId = project?.id,
+                summary = signingSummary,
+                onSaveIdentity = onSaveSigningIdentity,
+                onClearIdentity = onClearSigningIdentity
+            )
+        }
+
+        // Remote Build Server Configuration
+        item {
+            RemoteBuildServerCard(
+                savedUrl = buildServerUrl,
+                tokenSaved = buildServerTokenSaved,
+                health = buildServerHealth,
+                isBusy = isBuildServerBusy,
+                feedback = buildServerFeedback,
+                onSaveConfig = onSaveBuildServerConfig,
+                onClearConfig = onClearBuildServerConfig,
+                onTestConnection = onTestBuildServerHealth
+            )
         }
 
         // GitHub Integration Card
@@ -410,10 +552,7 @@ fun BuildCenterScreen(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -436,11 +575,7 @@ fun BuildCenterScreen(
                             Row(verticalAlignment = Alignment.Top) {
                                 Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp).padding(top = 2.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = "${issue.source}: ${issue.message}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                                Text("${issue.source}: ${issue.message}", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                         Box(
@@ -461,16 +596,11 @@ fun BuildCenterScreen(
             }
         }
 
-        // License & Ownership Card
-        item {
-            LicenseOwnershipCard()
-        }
+        item { LicenseOwnershipCard() }
 
-        // Historical Cloud Build Logs
+        // Build History
         if (buildLogs.isNotEmpty()) {
-            item {
-                Text("Build History", style = MaterialTheme.typography.titleMedium)
-            }
+            item { Text("Build History", style = MaterialTheme.typography.titleMedium) }
             items(buildLogs, key = { it.id }) { log ->
                 Card(
                     shape = RoundedCornerShape(14.dp),
@@ -482,7 +612,8 @@ fun BuildCenterScreen(
                     ) {
                         val badgeColor = when (log.status) {
                             "failed" -> StatusError
-                            "warning" -> StatusWarning
+                            "warning", "cancelled" -> StatusWarning
+                            "queued", "preparing", "building" -> CyanBright
                             else -> EmeraldBright
                         }
                         Box(
@@ -493,8 +624,9 @@ fun BuildCenterScreen(
                         )
                         Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
+                            val dur = if (log.buildDurationMs > 0L) " · ${BuildEngine.formatDuration(log.buildDurationMs)}" else ""
                             Text(
-                                "${BuildType.fromRaw(log.buildType).label} · ${log.status.uppercase()}",
+                                "${BuildType.fromRaw(log.buildType).label} · ${log.status.uppercase()}$dur",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -503,6 +635,13 @@ fun BuildCenterScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (log.artifactName.isNotBlank()) {
+                                Text(
+                                    "Artifact: ${log.artifactName}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                                    color = EmeraldBright
+                                )
+                            }
                         }
                     }
                 }

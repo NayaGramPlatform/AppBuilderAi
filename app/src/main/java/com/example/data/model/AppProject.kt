@@ -21,12 +21,42 @@ enum class BuildType(val label: String) {
     VALIDATION("Validation"),
     APK_CONFIG("APK Config"),
     AAB_CONFIG("AAB Config"),
+    APK_BUILD("APK Build"),
+    AAB_BUILD("AAB Build"),
     EXPORT_ZIP("ZIP Export"),
+    IMPORT_ZIP("ZIP Import"),
     GITHUB_SYNC("GitHub Sync");
 
     companion object {
         fun fromRaw(raw: String): BuildType =
             entries.firstOrNull { it.name == raw } ?: VALIDATION
+    }
+}
+
+enum class DisplayMode(val id: String, val label: String) {
+    STANDARD("standard", "Standard"),
+    FULLSCREEN("fullscreen", "Fullscreen"),
+    IMMERSIVE("immersive", "Immersive"),
+    EDGE_TO_EDGE("edge_to_edge", "Edge-to-Edge");
+
+    companion object {
+        val allowedIds: Set<String> = entries.map { it.id }.toSet()
+        fun fromRaw(raw: String): DisplayMode =
+            entries.firstOrNull { it.id == raw } ?: STANDARD
+    }
+}
+
+enum class BuildJobStatus(val id: String, val label: String) {
+    QUEUED("queued", "Queued"),
+    PREPARING("preparing", "Preparing"),
+    BUILDING("building", "Building"),
+    COMPLETED("completed", "Completed"),
+    FAILED("failed", "Failed"),
+    CANCELLED("cancelled", "Cancelled");
+
+    companion object {
+        fun fromRaw(raw: String): BuildJobStatus =
+            entries.firstOrNull { it.id == raw.lowercase() } ?: FAILED
     }
 }
 
@@ -38,7 +68,7 @@ data class AppProject(
     @DocumentId val id: String = "",
     val userId: String = "",
     val name: String = "",
-    val packageName: String = "com.example.myapp",
+    val packageName: String = "com.novabuilder.myapp",
     val versionName: String = "1.0.0",
     val versionCode: Long = 1L,
     val framework: String = ProjectFramework.HTML_WEB.name,
@@ -56,11 +86,16 @@ data class AppProject(
     val secondaryColorHex: String = "#0891B2",
     val statusBarColorHex: String = "#0F287A",
     val navBarColorHex: String = "#FFFFFF",
+    val minSdk: Long = 24L,
+    val displayMode: String = DisplayMode.STANDARD.id,
+    val lightStatusBarIcons: Boolean = false,
+    val signingAlias: String = "",
+    val signingConfigured: Boolean = false,
     val visualBlocksJson: String = "[]",
     val requestedPermissions: String = "INTERNET",
     val extraFolders: String = "assets,pages,components",
     val status: String = "draft",
-    val iconLabel: String = "NG",
+    val iconLabel: String = "NB",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
@@ -100,6 +135,21 @@ data class BuildStage(
     val failed: Boolean = false
 )
 
+data class ActiveBuildJob(
+    val jobId: String = "",
+    val buildType: BuildType = BuildType.APK_BUILD,
+    val status: BuildJobStatus = BuildJobStatus.QUEUED,
+    val progressPercent: Int = 0,
+    val startedAtMs: Long = System.currentTimeMillis(),
+    val durationMs: Long = 0L,
+    val message: String = "",
+    val logTail: String = "",
+    val artifactName: String = "",
+    val artifactSha256: String = "",
+    val artifactDownloadUrl: String = "",
+    val canCancel: Boolean = false
+)
+
 @Keep
 @IgnoreExtraProperties
 data class BuildLog(
@@ -112,6 +162,9 @@ data class BuildLog(
     val logText: String = "",
     val errorCount: Long = 0L,
     val warningCount: Long = 0L,
+    val buildDurationMs: Long = 0L,
+    val artifactName: String = "",
+    val jobId: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null
 )
 

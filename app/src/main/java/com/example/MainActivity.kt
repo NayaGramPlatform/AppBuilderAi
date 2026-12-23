@@ -175,6 +175,13 @@ private fun NGStudioShell(currentUserId: String) {
     val gitHubCommits by viewModel.gitHubCommits.collectAsStateWithLifecycle()
     val gitHubFeedback by viewModel.gitHubFeedback.collectAsStateWithLifecycle()
     val previewReloadKey by viewModel.previewReloadKey.collectAsStateWithLifecycle()
+    val activeBuildJob by viewModel.activeBuildJob.collectAsStateWithLifecycle()
+    val buildServerUrl by viewModel.buildServerUrl.collectAsStateWithLifecycle()
+    val buildServerTokenSaved by viewModel.buildServerTokenSaved.collectAsStateWithLifecycle()
+    val buildServerHealth by viewModel.buildServerHealth.collectAsStateWithLifecycle()
+    val isBuildServerBusy by viewModel.isBuildServerBusy.collectAsStateWithLifecycle()
+    val buildServerFeedback by viewModel.buildServerFeedback.collectAsStateWithLifecycle()
+    val signingSummary by viewModel.signingSummary.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     val chatMessages by viewModel.chatMessages.collectAsStateWithLifecycle()
     val aiStreamState by viewModel.aiStreamState.collectAsStateWithLifecycle()
@@ -400,7 +407,11 @@ private fun NGStudioShell(currentUserId: String) {
                                     onConsoleEntry = viewModel::recordConsoleEntry,
                                     onClearConsole = viewModel::clearConsole,
                                     onAskAiErrors = viewModel::explainCurrentErrorsWithAi,
-                                    onOpenEditor = { viewModel.selectTab(StudioDestination.STUDIO) }
+                                    onOpenEditor = {
+                                        viewModel.selectTab(
+                                            if (draftProject != null) StudioDestination.EDITOR else StudioDestination.STUDIO
+                                        )
+                                    }
                                 )
 
                                 StudioDestination.BUILD -> BuildCenterScreen(
@@ -408,6 +419,13 @@ private fun NGStudioShell(currentUserId: String) {
                                     validationReport = validationReport,
                                     buildStages = buildStages,
                                     buildLogsState = buildLogsState,
+                                    activeBuildJob = activeBuildJob,
+                                    buildServerUrl = buildServerUrl,
+                                    buildServerTokenSaved = buildServerTokenSaved,
+                                    buildServerHealth = buildServerHealth,
+                                    isBuildServerBusy = isBuildServerBusy,
+                                    buildServerFeedback = buildServerFeedback,
+                                    signingSummary = signingSummary,
                                     isGitHubBusy = isGitHubBusy,
                                     gitHubTokenSaved = gitHubTokenSaved,
                                     gitHubUserLogin = gitHubUserLogin,
@@ -417,8 +435,18 @@ private fun NGStudioShell(currentUserId: String) {
                                     onUpdateProject = viewModel::updateDraft,
                                     onSaveProject = { viewModel.saveActiveProject() },
                                     onValidate = viewModel::runBuildValidation,
+                                    onSubmitBuild = viewModel::submitRemoteBuild,
+                                    onCancelActiveBuild = viewModel::cancelActiveBuild,
+                                    onDismissActiveBuild = viewModel::dismissActiveBuildJob,
+                                    onSaveBuildServerConfig = viewModel::saveBuildServerConfig,
+                                    onClearBuildServerConfig = viewModel::clearBuildServerConfig,
+                                    onTestBuildServerHealth = viewModel::testBuildServerHealth,
+                                    onSaveSigningIdentity = viewModel::saveSigningIdentity,
+                                    onClearSigningIdentity = viewModel::clearSigningIdentity,
                                     onTogglePermission = viewModel::togglePermission,
                                     onExportZip = viewModel::exportProjectZip,
+                                    onImportZip = viewModel::importProjectZip,
+                                    onImportAppIcon = viewModel::importAppIcon,
                                     onSaveGitHubToken = viewModel::saveGitHubToken,
                                     onClearGitHubToken = viewModel::clearGitHubToken,
                                     onCreateGitHubRepo = viewModel::createGitHubRepo,

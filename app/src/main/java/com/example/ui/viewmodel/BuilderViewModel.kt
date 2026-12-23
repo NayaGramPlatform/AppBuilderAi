@@ -7,15 +7,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ai.AiAssistantRepository
 import com.example.data.assets.LocalAssetManager
+import com.example.data.build.BuildServerHealth
+import com.example.data.build.RemoteBuildClient
 import com.example.data.builder.AndroidProjectExporter
+import com.example.data.builder.BuildEngine
 import com.example.data.builder.ProjectValidator
+import com.example.data.builder.ProjectZipImporter
 import com.example.data.builder.VisualBlock
 import com.example.data.builder.VisualBuilderEngine
 import com.example.data.core.FrameworkRegistry
 import com.example.data.github.GitHubCommitSummary
 import com.example.data.github.GitHubService
+import com.example.data.model.ActiveBuildJob
 import com.example.data.model.AiStreamState
 import com.example.data.model.AppProject
+import com.example.data.model.BuildJobStatus
 import com.example.data.model.BuildLog
 import com.example.data.model.BuildStage
 import com.example.data.model.BuildType
@@ -28,6 +34,8 @@ import com.example.data.model.UiState
 import com.example.data.model.ValidationReport
 import com.example.data.repository.ProjectRepository
 import com.example.data.security.SecureTokenStore
+import com.example.data.security.SigningCredentialStore
+import com.example.data.security.SigningIdentitySummary
 import com.example.data.templates.AppTemplate
 import com.example.data.templates.TemplateCatalog
 import com.example.data.templates.UiComponentSnippet
@@ -66,7 +74,9 @@ class BuilderViewModel(
     private val aiRepository: AiAssistantRepository = AiAssistantRepository(),
     private val gitHubService: GitHubService = GitHubService(),
     private val tokenStore: SecureTokenStore = SecureTokenStore(appContext),
-    private val assetManager: LocalAssetManager = LocalAssetManager(appContext)
+    private val assetManager: LocalAssetManager = LocalAssetManager(appContext),
+    private val signingStore: SigningCredentialStore = SigningCredentialStore(appContext),
+    private val remoteBuildClient: RemoteBuildClient = RemoteBuildClient()
 ) : ViewModel() {
 
     val projectsState: StateFlow<UiState<List<AppProject>>> =
@@ -154,6 +164,29 @@ class BuilderViewModel(
     private val _previewReloadKey = MutableStateFlow(0)
     val previewReloadKey: StateFlow<Int> = _previewReloadKey.asStateFlow()
 
+    private val _activeBuildJob = MutableStateFlow<ActiveBuildJob?>(null)
+    val activeBuildJob: StateFlow<ActiveBuildJob?> = _activeBuildJob.asStateFlow()
+
+    private val _buildServerUrl = MutableStateFlow(tokenStore.getBuildServerUrl().orEmpty())
+    val buildServerUrl: StateFlow<String> = _buildServerUrl.asStateFlow()
+
+    private val _buildServerTokenSaved = MutableStateFlow(!tokenStore.getBuildServerToken().isNullOrBlank())
+    val buildServerTokenSaved: StateFlow<Boolean> = _buildServerTokenSaved.asStateFlow()
+
+    private val _buildServerHealth = MutableStateFlow<BuildServerHealth?>(null)
+    val buildServerHealth: StateFlow<BuildServerHealth?> = _buildServerHealth.asStateFlow()
+
+    private val _isBuildServerBusy = MutableStateFlow(false)
+    val isBuildServerBusy: StateFlow<Boolean> = _isBuildServerBusy.asStateFlow()
+
+    private val _buildServerFeedback = MutableStateFlow<String?>(null)
+    val buildServerFeedback: StateFlow<String?> = _buildServerFeedback.asStateFlow()
+
+    private val _signingSummary = MutableStateFlow(SigningIdentitySummary(false, "", 0L))
+    val signingSummary: StateFlow<SigningIdentitySummary> = _signingSummary.asStateFlow()
+
+    private var buildPollJob: Job? = null
+
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
 
@@ -225,6 +258,7 @@ class BuilderViewModel(
         _extraFileContent.value = ""
         _consoleEntries.value = emptyList()
         _validationReport.value = ProjectValidator.validate(project)
+        _signingSummary.value = signingStore.getSummary(project.id)
         loadAssets(project.id)
         if (goToEditor) _currentTab.value = StudioDestination.EDITOR
     }
@@ -267,7 +301,7 @@ class BuilderViewModel(
                 ?: TemplateCatalog.templates.first()
             val starter = TemplateCatalog.toProject(blankTemplate).copy(
                 name = name.trim().ifBlank { "My App" }.take(60),
-                packageName = packageName.trim().lowercase().ifBlank { "com.ngappbuilder.myapp" },
+                packageName = packageName.trim().lowercase().ifBlank { "com.novabuilder.myapp" },
                 themeColorHex = themeColorHex.trim().ifBlank { "#1D4ED8" }
             )
             val result = projectRepository.createProject(starter)
@@ -350,6 +384,7 @@ class BuilderViewModel(
                 visualBlocksJson = VisualBuilderEngine.toJson(blocks)
             )
         }
+        _previewReloadKey.value += 1
         showMessage("Visual design synced to index.html & styles.css!")
     }
 
@@ -427,11 +462,14 @@ class BuilderViewModel(
         viewModelScope.launch {
             val result = projectRepository.deleteProject(project.id)
             result.onSuccess {
+                assetManager.deleteProjectDirectory(project.id)
+                signingStore.clearSigningIdentity(project.id)
                 if (_activeProjectId.value == project.id) {
                     _activeProjectId.value = null
                     _draftProject.value = null
                     _hasUnsavedChanges.value = false
                     _localAssets.value = emptyList()
+                    _signingSummary.value = SigningIdentitySummary(false, "", 0L)
                 }
                 showMessage("Deleted '${project.name}'.")
             }.onFailure { err ->
@@ -459,20 +497,7 @@ class BuilderViewModel(
         val report = adapter.validate(project, _consoleEntries.value)
         _validationReport.value = report
 
-        val hasConfigError = report.issues.any {
-            it.severity == com.example.data.model.LogSeverity.ERROR &&
-                it.source in setOf("Config", "Manifest", "Gradle", "Theme")
-        }
-        val hasCodeError = report.issues.any {
-            it.severity == com.example.data.model.LogSeverity.ERROR &&
-                it.source !in setOf("Config", "Manifest", "Gradle", "Theme")
-        }
-        _buildStages.value = listOf(
-            BuildStage("Project Config & Manifest", done = true, failed = hasConfigError),
-            BuildStage("Permissions & Splash Theme", done = true, failed = false),
-            BuildStage("Code & Console Audit", done = true, failed = hasCodeError),
-            BuildStage("Bundle / CI Workflow Ready", done = report.errorCount == 0, failed = report.errorCount > 0)
-        )
+        _buildStages.value = BuildEngine.evaluateBuildStages(report)
 
         viewModelScope.launch {
             val updatedStatus = if (report.errorCount == 0) "validated" else "draft"
@@ -561,6 +586,245 @@ class BuilderViewModel(
                 }
                 .onFailure { err -> showMessage(err.localizedMessage ?: "Could not read file.") }
         }
+    }
+
+    fun importProjectZip(sourceUri: Uri) {
+        viewModelScope.launch {
+            _isSaving.value = true
+            val bytesResult = assetManager.readBytesFromUri(sourceUri, maxBytes = 25L * 1024L * 1024L)
+            bytesResult.onSuccess { zipBytes ->
+                ProjectZipImporter.parseZipBytes(zipBytes).onSuccess { bundle ->
+                    projectRepository.createProject(bundle.project).onSuccess { newId ->
+                        bundle.assets.forEach { asset ->
+                            assetManager.writeExtractedProjectFile(newId, asset.relativePath, asset.bytes)
+                        }
+                        projectRepository.addBuildLog(
+                            projectId = newId,
+                            buildType = BuildType.IMPORT_ZIP,
+                            status = if (bundle.warnings.isEmpty()) "passed" else "warning",
+                            summary = "Imported ZIP (${bundle.entryCount} entries, ${bundle.assets.size} asset(s)).",
+                            logText = buildString {
+                                appendLine("ZIP Import Complete (${bundle.totalBytes} bytes)")
+                                bundle.warnings.forEach { appendLine("[WARN] $it") }
+                            },
+                            errorCount = 0,
+                            warningCount = bundle.warnings.size
+                        )
+                        openProject(bundle.project.copy(id = newId), goToEditor = false)
+                        showMessage("Imported ZIP project '${bundle.project.name}'.")
+                    }.onFailure { err ->
+                        showMessage(err.localizedMessage ?: "Failed to save imported ZIP project.")
+                    }
+                }.onFailure { err ->
+                    showMessage(err.message ?: "Invalid ZIP archive.")
+                }
+            }.onFailure { err ->
+                showMessage(err.localizedMessage ?: "Could not read ZIP archive.")
+            }
+            _isSaving.value = false
+        }
+    }
+
+    fun importAppIcon(uri: Uri) {
+        val projectId = _activeProjectId.value ?: run {
+            showMessage("Open or create a project first.")
+            return
+        }
+        viewModelScope.launch {
+            assetManager.importUri(projectId, uri)
+                .onSuccess { asset ->
+                    loadAssets(projectId)
+                    showMessage("App icon asset added: ${asset.relativePath}")
+                }
+                .onFailure { err ->
+                    showMessage(err.localizedMessage ?: "Could not import app icon.")
+                }
+        }
+    }
+
+    fun saveSigningIdentity(
+        keystoreUri: Uri,
+        alias: String,
+        storePassword: String,
+        keyPassword: String,
+        overwriteConfirmed: Boolean
+    ) {
+        val project = _draftProject.value ?: return
+        viewModelScope.launch {
+            assetManager.readBytesFromUri(keystoreUri, maxBytes = 1_048_576L)
+                .onSuccess { bytes ->
+                    signingStore.saveSigningIdentity(
+                        projectId = project.id,
+                        keystoreBytes = bytes,
+                        alias = alias,
+                        storePassword = storePassword,
+                        keyPassword = keyPassword,
+                        overwriteConfirmed = overwriteConfirmed
+                    ).onSuccess { summary ->
+                        _signingSummary.value = summary
+                        val updated = project.copy(signingAlias = summary.alias, signingConfigured = true)
+                        _draftProject.value = updated
+                        projectRepository.updateProject(updated)
+                        showMessage("Signing identity '${summary.alias}' saved securely on-device.")
+                    }.onFailure { err ->
+                        showMessage(err.message ?: "Could not save signing identity.")
+                    }
+                }
+                .onFailure { err ->
+                    showMessage(err.localizedMessage ?: "Could not read keystore file.")
+                }
+        }
+    }
+
+    fun clearSigningIdentity() {
+        val project = _draftProject.value ?: return
+        signingStore.clearSigningIdentity(project.id)
+        _signingSummary.value = SigningIdentitySummary(false, "", 0L)
+        viewModelScope.launch {
+            val updated = project.copy(signingAlias = "", signingConfigured = false)
+            _draftProject.value = updated
+            projectRepository.updateProject(updated)
+            showMessage("Removed local signing identity.")
+        }
+    }
+
+    fun saveBuildServerConfig(rawUrl: String, rawToken: String) {
+        val cleanUrl = rawUrl.trim()
+        if (cleanUrl.isNotBlank()) {
+            remoteBuildClient.validateServerUrl(cleanUrl).onFailure { err ->
+                _buildServerFeedback.value = err.message
+                return
+            }
+            tokenStore.saveBuildServerUrl(cleanUrl)
+            _buildServerUrl.value = cleanUrl
+        }
+        if (rawToken.isNotBlank()) {
+            tokenStore.saveBuildServerToken(rawToken)
+            _buildServerTokenSaved.value = true
+        }
+        _buildServerFeedback.value = "Build server settings saved encrypted on-device."
+    }
+
+    fun clearBuildServerConfig() {
+        tokenStore.clearBuildServerConfig()
+        _buildServerUrl.value = ""
+        _buildServerTokenSaved.value = false
+        _buildServerHealth.value = null
+        _buildServerFeedback.value = "Cleared remote build server settings."
+    }
+
+    fun testBuildServerHealth() {
+        val url = _buildServerUrl.value
+        if (url.isBlank()) {
+            _buildServerFeedback.value = "Configure an HTTPS build server URL first."
+            return
+        }
+        viewModelScope.launch {
+            _isBuildServerBusy.value = true
+            remoteBuildClient.checkHealth(url, tokenStore.getBuildServerToken())
+                .onSuccess { health ->
+                    _buildServerHealth.value = health
+                    _buildServerFeedback.value = health.message
+                }
+                .onFailure { err ->
+                    _buildServerHealth.value = null
+                    _buildServerFeedback.value = err.message ?: "Server unreachable."
+                }
+            _isBuildServerBusy.value = false
+        }
+    }
+
+    fun submitRemoteBuild(buildType: BuildType) {
+        val project = _draftProject.value ?: return
+        val url = _buildServerUrl.value
+        if (url.isBlank()) {
+            runBuildValidation(buildType)
+            _buildServerFeedback.value = "No remote build server configured. Use Export ZIP or GitHub Actions, or connect backend-build-service below."
+            showMessage("No remote build server configured. Audit ran instead.")
+            return
+        }
+        val token = tokenStore.getBuildServerToken()
+        buildPollJob?.cancel()
+        viewModelScope.launch {
+            _isBuildServerBusy.value = true
+            val assets = assetManager.listAllProjectFiles(project.id)
+            val result = withContext(Dispatchers.IO) {
+                BuildEngine.submitRemoteBuild(
+                    client = remoteBuildClient,
+                    serverUrl = url,
+                    bearerToken = token,
+                    project = project,
+                    localAssets = assets,
+                    buildType = buildType,
+                    consoleEntries = _consoleEntries.value
+                )
+            }
+            _isBuildServerBusy.value = false
+            result.onSuccess { (job, archiveSha) ->
+                _activeBuildJob.value = job
+                _buildServerFeedback.value = "Submitted ${buildType.label} (${job.jobId}). Archive SHA-256: ${archiveSha.take(12)}…"
+                startPollingBuildJob(url, token, project.id, job)
+            }.onFailure { err ->
+                _buildServerFeedback.value = err.message ?: "Remote build failed."
+                showMessage(err.message ?: "Remote build failed.")
+            }
+        }
+    }
+
+    private fun startPollingBuildJob(
+        url: String,
+        token: String?,
+        projectId: String,
+        initialJob: ActiveBuildJob
+    ) {
+        buildPollJob?.cancel()
+        buildPollJob = viewModelScope.launch {
+            var current = initialJob
+            while (current.status in setOf(BuildJobStatus.QUEUED, BuildJobStatus.PREPARING, BuildJobStatus.BUILDING)) {
+                delay(2500L)
+                val poll = remoteBuildClient.fetchBuildStatus(url, token, current.jobId)
+                val snapshot = poll.getOrElse { err ->
+                    _activeBuildJob.value = current.copy(message = "Polling warning: ${err.message}")
+                    continue
+                }
+                current = BuildEngine.toActiveBuildJob(current.buildType, snapshot, current.startedAtMs)
+                _activeBuildJob.value = current
+            }
+            if (projectId.isNotBlank()) {
+                projectRepository.addBuildLog(
+                    projectId = projectId,
+                    buildType = current.buildType,
+                    status = current.status.id,
+                    summary = current.message.ifBlank { "${current.buildType.label} ${current.status.label}" }.take(280),
+                    logText = current.logTail.ifBlank { current.message },
+                    errorCount = if (current.status == BuildJobStatus.FAILED) 1 else 0,
+                    warningCount = 0,
+                    buildDurationMs = current.durationMs,
+                    artifactName = current.artifactName,
+                    jobId = current.jobId
+                )
+            }
+            showMessage("${current.buildType.label}: ${current.status.label}")
+        }
+    }
+
+    fun cancelActiveBuild() {
+        val job = _activeBuildJob.value ?: return
+        val url = _buildServerUrl.value
+        if (url.isBlank() || job.jobId.isBlank()) return
+        viewModelScope.launch {
+            remoteBuildClient.cancelBuild(url, tokenStore.getBuildServerToken(), job.jobId)
+                .onSuccess { snapshot ->
+                    _activeBuildJob.value = BuildEngine.toActiveBuildJob(job.buildType, snapshot, job.startedAtMs)
+                }
+                .onFailure { err ->
+                    showMessage(err.message ?: "Could not cancel build.")
+                }
+        }
+    }
+
+    fun dismissActiveBuildJob() {
+        _activeBuildJob.value = null
     }
 
     fun loadAssets(projectId: String) {

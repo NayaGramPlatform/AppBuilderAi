@@ -17,7 +17,7 @@ import java.util.zip.ZipOutputStream
 object AndroidProjectExporter {
 
     fun serializeProjectJson(project: AppProject): String = JSONObject().apply {
-        put("format", "ng-appbuilder-project-v3")
+        put("format", "nova-builder-project-v4")
         put("name", project.name)
         put("packageName", project.packageName)
         put("versionName", project.versionName)
@@ -28,6 +28,9 @@ object AndroidProjectExporter {
         put("splashColorHex", project.splashColorHex)
         put("statusBarColorHex", project.statusBarColorHex)
         put("navBarColorHex", project.navBarColorHex)
+        put("minSdk", project.minSdk.coerceIn(24L, 35L))
+        put("displayMode", project.displayMode)
+        put("lightStatusBarIcons", project.lightStatusBarIcons)
         put("visualBlocksJson", project.visualBlocksJson)
         put("orientation", project.orientation)
         put("jsEnabled", project.jsEnabled)
@@ -48,10 +51,20 @@ object AndroidProjectExporter {
         val permissions = SupportedAndroidPermissions.serialize(
             SupportedAndroidPermissions.parse(obj.optString("requestedPermissions", "INTERNET"))
         )
+        val rawDisplayMode = obj.optString("displayMode", "").trim()
+        val resolvedDisplayMode = if (rawDisplayMode in com.example.data.model.DisplayMode.allowedIds) {
+            rawDisplayMode
+        } else if (obj.optBoolean("fullscreenEnabled", false)) {
+            com.example.data.model.DisplayMode.FULLSCREEN.id
+        } else {
+            com.example.data.model.DisplayMode.STANDARD.id
+        }
+        val rawPkg = obj.optString("packageName", "com.novabuilder.imported").trim().take(100)
+        val safePkg = if (ProjectValidator.isReservedPackage(rawPkg)) "com.novabuilder.imported" else rawPkg
         Result.success(
             AppProject(
                 name = name,
-                packageName = obj.optString("packageName", "com.ngappbuilder.imported").take(100),
+                packageName = safePkg,
                 versionName = obj.optString("versionName", "1.0.0").take(30),
                 versionCode = obj.optLong("versionCode", 1L).coerceIn(1L, 999999L),
                 framework = obj.optString("framework", "HTML_WEB"),
@@ -60,11 +73,14 @@ object AndroidProjectExporter {
                 splashColorHex = obj.optString("splashColorHex", "#0F287A"),
                 statusBarColorHex = obj.optString("statusBarColorHex", "#0F287A"),
                 navBarColorHex = obj.optString("navBarColorHex", "#FFFFFF"),
+                minSdk = obj.optLong("minSdk", 24L).coerceIn(24L, 35L),
+                displayMode = resolvedDisplayMode,
+                lightStatusBarIcons = obj.optBoolean("lightStatusBarIcons", false),
                 visualBlocksJson = obj.optString("visualBlocksJson", "[]").take(60000),
                 orientation = obj.optString("orientation", "portrait"),
                 jsEnabled = obj.optBoolean("jsEnabled", true),
                 zoomEnabled = obj.optBoolean("zoomEnabled", false),
-                fullscreenEnabled = obj.optBoolean("fullscreenEnabled", false),
+                fullscreenEnabled = obj.optBoolean("fullscreenEnabled", resolvedDisplayMode == "fullscreen" || resolvedDisplayMode == "immersive"),
                 requestedPermissions = permissions,
                 githubRepo = obj.optString("githubRepo", "").take(120),
                 githubBranch = obj.optString("githubBranch", "main").take(80).ifBlank { "main" },
@@ -73,7 +89,7 @@ object AndroidProjectExporter {
                 cssCode = obj.optString("cssCode", "").take(100000),
                 jsCode = obj.optString("jsCode", "").take(100000),
                 status = "draft",
-                iconLabel = name.filter { it.isLetterOrDigit() }.uppercase().take(2).ifBlank { "NG" }
+                iconLabel = name.filter { it.isLetterOrDigit() }.uppercase().take(2).ifBlank { "NB" }
             )
         )
     } catch (e: Exception) {
@@ -81,16 +97,24 @@ object AndroidProjectExporter {
     }
 
     fun buildExportFiles(project: AppProject): Map<String, String> {
-        val safePackage = project.packageName.trim().lowercase()
-            .takeIf { it.matches(Regex("^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$")) }
-            ?: "com.ngappbuilder.app"
+        val candidatePackage = project.packageName.trim().lowercase()
+        val safePackage = candidatePackage
+            .takeIf {
+                it.matches(Regex("^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$")) &&
+                    !ProjectValidator.isReservedPackage(it)
+            }
+            ?: "com.novabuilder.app"
         val packagePath = safePackage.replace('.', '/')
-        val safeName = xmlEscape(project.name.ifBlank { "NG App" })
-        val safeThemeHex = project.themeColorHex.takeIf { it.matches(Regex("^#[0-9a-fA-F]{6}$")) } ?: "#1D4ED8"
-        val safeSecondaryHex = project.secondaryColorHex.takeIf { it.matches(Regex("^#[0-9a-fA-F]{6}$")) } ?: "#0891B2"
-        val safeSplashHex = project.splashColorHex.takeIf { it.matches(Regex("^#[0-9a-fA-F]{6}$")) } ?: "#0F287A"
-        val safeStatusBarHex = project.statusBarColorHex.takeIf { it.matches(Regex("^#[0-9a-fA-F]{6}$")) } ?: safeSplashHex
-        val safeNavBarHex = project.navBarColorHex.takeIf { it.matches(Regex("^#[0-9a-fA-F]{6}$")) } ?: "#FFFFFF"
+        val safeName = xmlEscape(project.name.ifBlank { "Nova App" })
+        val safeMinSdk = project.minSdk.coerceIn(24L, 35L)
+        val safeDisplayMode = project.displayMode
+            .takeIf { it in com.example.data.model.DisplayMode.allowedIds }
+            ?: com.example.data.model.DisplayMode.STANDARD.id
+        val safeThemeHex = project.themeColorHex.takeIf { ProjectValidator.isHexColorValid(it) } ?: "#1D4ED8"
+        val safeSecondaryHex = project.secondaryColorHex.takeIf { ProjectValidator.isHexColorValid(it) } ?: "#0891B2"
+        val safeSplashHex = project.splashColorHex.takeIf { ProjectValidator.isHexColorValid(it) } ?: "#0F287A"
+        val safeStatusBarHex = project.statusBarColorHex.takeIf { ProjectValidator.isHexColorValid(it) } ?: safeSplashHex
+        val safeNavBarHex = project.navBarColorHex.takeIf { ProjectValidator.isHexColorValid(it) } ?: "#FFFFFF"
         val safeBranch = project.githubBranch.trim().replace(Regex("[^a-zA-Z0-9._/-]"), "").ifBlank { "main" }
         val permissions = SupportedAndroidPermissions.parse(project.requestedPermissions).sorted()
         val permissionsXml = permissions.joinToString("\n") {
@@ -105,13 +129,17 @@ object AndroidProjectExporter {
 
         val configJson = JSONObject().apply {
             put("builder", "Nova Builder")
-            put("phase", "03")
+            put("phase", "04")
+            put("format", "nova-builder-project-v4")
             put("name", project.name)
             put("packageName", safePackage)
             put("versionName", project.versionName)
             put("versionCode", project.versionCode)
             put("framework", project.framework)
             put("orientation", project.orientation)
+            put("minSdk", safeMinSdk)
+            put("displayMode", safeDisplayMode)
+            put("lightStatusBarIcons", project.lightStatusBarIcons)
             put("themeColorHex", safeThemeHex)
             put("secondaryColorHex", safeSecondaryHex)
             put("splashColorHex", safeSplashHex)
@@ -121,15 +149,38 @@ object AndroidProjectExporter {
             put("githubBranch", safeBranch)
             put("jsEnabled", project.jsEnabled)
             put("zoomEnabled", project.zoomEnabled)
-            put("fullscreenEnabled", project.fullscreenEnabled)
+            put("fullscreenEnabled", project.fullscreenEnabled || safeDisplayMode == "fullscreen" || safeDisplayMode == "immersive")
+            put("htmlCode", project.htmlCode)
+            put("cssCode", project.cssCode)
+            put("jsCode", project.jsCode)
         }.toString(2)
+
+        val displaySetupSnippet = when (safeDisplayMode) {
+            "edge_to_edge" -> """
+                androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+                androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = ${!project.lightStatusBarIcons}
+            """.trimIndent()
+            "immersive" -> """
+                androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+                val controller = androidx.core.view.WindowInsetsControllerCompat(window, window.decorView)
+                controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                controller.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            """.trimIndent()
+            "fullscreen" -> """
+                val controller = androidx.core.view.WindowInsetsControllerCompat(window, window.decorView)
+                controller.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+                controller.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            """.trimIndent()
+            else -> """
+                androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = ${!project.lightStatusBarIcons}
+            """.trimIndent()
+        }
 
         val mainActivity = """
 package $safePackage
 
 import android.annotation.SuppressLint
 import android.os.Bundle
-import android.view.View
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -142,7 +193,7 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        ${if (project.fullscreenEnabled) "@Suppress(\"DEPRECATION\") window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN" else ""}
+        $displaySetupSnippet
         webView = WebView(this)
         setContentView(webView)
 
@@ -181,7 +232,7 @@ $permissionsXml
         android:allowBackup="false"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.NGGeneratedApp">
+        android:theme="@style/Theme.NovaGeneratedApp">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -198,10 +249,11 @@ $permissionsXml
         val themesXml = """
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.NGGeneratedApp" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.NovaGeneratedApp" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@drawable/splash_background</item>
         <item name="android:statusBarColor">@color/status_bar_bg</item>
         <item name="android:navigationBarColor">@color/nav_bar_bg</item>
+        <item name="android:windowLightStatusBar">${!project.lightStatusBarIcons}</item>
     </style>
 </resources>
         """.trimIndent()
@@ -252,15 +304,39 @@ android {
 
     defaultConfig {
         applicationId = "$safePackage"
-        minSdk = 24
+        minSdk = $safeMinSdk
         targetSdk = 35
         versionCode = ${project.versionCode}
         versionName = "${project.versionName.replace("\"", "")}"
     }
 
+    val ksPath = System.getenv("KEYSTORE_PATH")
+    val ksStorePassword = System.getenv("STORE_PASSWORD")
+    val ksKeyAlias = System.getenv("KEY_ALIAS")
+    val ksKeyPassword = System.getenv("KEY_PASSWORD")
+    val hasReleaseSigning = !ksPath.isNullOrBlank() &&
+        !ksStorePassword.isNullOrBlank() &&
+        !ksKeyAlias.isNullOrBlank() &&
+        !ksKeyPassword.isNullOrBlank() &&
+        file(ksPath).exists()
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(ksPath!!)
+                storePassword = ksStorePassword
+                keyAlias = ksKeyAlias
+                keyPassword = ksKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
     compileOptions {
@@ -319,16 +395,39 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Accept Android SDK Licenses & Install API 35
+        run: |
+          set +o pipefail
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
 
+      - name: Decode Optional Release Keystore
+        env:
+          KEYSTORE_BASE64: ${'$'}{{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "${'$'}KEYSTORE_BASE64" ]; then
+            echo "${'$'}KEYSTORE_BASE64" | base64 --decode > "${'$'}RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_PATH=${'$'}RUNNER_TEMP/release.jks" >> "${'$'}GITHUB_ENV"
+          fi
+
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
 
       - name: Build Release AAB
+        env:
+          STORE_PASSWORD: ${'$'}{{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${'$'}{{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${'$'}{{ secrets.KEY_PASSWORD }}
         run: gradle bundleRelease --no-daemon
+
+      - name: Cleanup Keystore
+        if: always()
+        run: rm -f "${'$'}RUNNER_TEMP/release.jks"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
@@ -371,7 +470,7 @@ kotlin.code.style=official
         """.trimIndent()
 
         return linkedMapOf(
-            "ng-appbuilder.json" to configJson,
+            "nova-builder.json" to configJson,
             "README.md" to readme,
             "gradle.properties" to gradleProperties,
             "settings.gradle.kts" to settingsGradle,
@@ -388,6 +487,12 @@ kotlin.code.style=official
             "app/src/main/assets/www/app.js" to project.jsCode,
             ".github/workflows/build-android.yml" to githubWorkflow
         )
+    }
+
+    fun writeZipToBytes(project: AppProject, localAssets: List<LocalAsset>): ByteArray {
+        val baos = java.io.ByteArrayOutputStream()
+        writeZip(project, localAssets, baos)
+        return baos.toByteArray()
     }
 
     fun writeZip(

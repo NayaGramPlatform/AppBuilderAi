@@ -87,6 +87,27 @@
           "type": "string",
           "description": "Android navigation bar background hex color (#RRGGBB)."
         },
+        "minSdk": {
+          "type": "integer",
+          "description": "Minimum Android SDK API level for generated app (24-35)."
+        },
+        "displayMode": {
+          "type": "string",
+          "enum": ["standard", "fullscreen", "immersive", "edge_to_edge"],
+          "description": "Activity window display mode."
+        },
+        "lightStatusBarIcons": {
+          "type": "boolean",
+          "description": "Whether status bar icons use light-background dark glyphs."
+        },
+        "signingAlias": {
+          "type": "string",
+          "description": "Non-secret keystore alias label only (passwords and keys are never stored in Firestore)."
+        },
+        "signingConfigured": {
+          "type": "boolean",
+          "description": "Whether an encrypted local signing identity is configured on this device."
+        },
         "visualBlocksJson": {
           "type": "string",
           "description": "Serialized JSON array of Visual App Builder blocks."
@@ -156,12 +177,12 @@
         },
         "buildType": {
           "type": "string",
-          "enum": ["VALIDATION", "APK_CONFIG", "AAB_CONFIG", "EXPORT_ZIP", "GITHUB_SYNC"],
+          "enum": ["VALIDATION", "APK_CONFIG", "AAB_CONFIG", "APK_BUILD", "AAB_BUILD", "EXPORT_ZIP", "IMPORT_ZIP", "GITHUB_SYNC"],
           "description": "Category of build or validation operation."
         },
         "status": {
           "type": "string",
-          "enum": ["passed", "warning", "failed"],
+          "enum": ["passed", "warning", "failed", "queued", "preparing", "building", "completed", "cancelled"],
           "description": "Outcome status."
         },
         "summary": {
@@ -179,6 +200,18 @@
         "warningCount": {
           "type": "integer",
           "description": "Number of warnings detected."
+        },
+        "buildDurationMs": {
+          "type": "integer",
+          "description": "Optional duration of build or validation job in milliseconds."
+        },
+        "artifactName": {
+          "type": "string",
+          "description": "Optional generated artifact filename (e.g. app-debug.apk)."
+        },
+        "jobId": {
+          "type": "string",
+          "description": "Optional backend build job identifier."
         },
         "createdAt": {
           "type": "string",

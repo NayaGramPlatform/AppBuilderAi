@@ -77,7 +77,7 @@ fun CreateProjectDialog(
     onCreate: (name: String, packageName: String, themeColorHex: String) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
-    var packageName by remember { mutableStateOf("com.ngappbuilder.myapp") }
+    var packageName by remember { mutableStateOf("com.novabuilder.myapp") }
     var selectedHex by remember { mutableStateOf(PRESET_HEX_COLORS.first()) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -112,7 +112,7 @@ fun CreateProjectDialog(
                     onValueChange = {
                         name = it.take(40)
                         val slug = name.lowercase().filter { c -> c.isLetterOrDigit() }.ifBlank { "myapp" }
-                        packageName = "com.ngappbuilder.$slug"
+                        packageName = "com.novabuilder.$slug"
                         error = null
                     },
                     label = { Text("App Name") },

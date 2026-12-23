@@ -43,10 +43,24 @@ class SecureTokenStore(context: Context) {
         return generator.generateKey()
     }
 
-    fun saveGitHubToken(token: String) {
-        val trimmed = token.trim()
+    fun saveGitHubToken(token: String) = saveSecret(KEY_CIPHERTEXT, KEY_IV, token)
+    fun getGitHubToken(): String? = getSecret(KEY_CIPHERTEXT, KEY_IV)
+    fun clearGitHubToken() = clearSecret(KEY_CIPHERTEXT, KEY_IV)
+    fun hasToken(): Boolean = !getGitHubToken().isNullOrBlank()
+
+    fun saveBuildServerUrl(url: String) = saveSecret("build_url_ct", "build_url_iv", url)
+    fun getBuildServerUrl(): String? = getSecret("build_url_ct", "build_url_iv")
+    fun saveBuildServerToken(token: String) = saveSecret("build_tok_ct", "build_tok_iv", token)
+    fun getBuildServerToken(): String? = getSecret("build_tok_ct", "build_tok_iv")
+    fun clearBuildServerConfig() {
+        clearSecret("build_url_ct", "build_url_iv")
+        clearSecret("build_tok_ct", "build_tok_iv")
+    }
+
+    fun saveSecret(ctKey: String, ivKey: String, value: String) {
+        val trimmed = value.trim()
         if (trimmed.isEmpty()) {
-            clearGitHubToken()
+            clearSecret(ctKey, ivKey)
             return
         }
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -54,14 +68,14 @@ class SecureTokenStore(context: Context) {
         val encrypted = cipher.doFinal(trimmed.toByteArray(Charsets.UTF_8))
         val iv = cipher.iv
         prefs.edit()
-            .putString(KEY_CIPHERTEXT, Base64.encodeToString(encrypted, Base64.NO_WRAP))
-            .putString(KEY_IV, Base64.encodeToString(iv, Base64.NO_WRAP))
+            .putString(ctKey, Base64.encodeToString(encrypted, Base64.NO_WRAP))
+            .putString(ivKey, Base64.encodeToString(iv, Base64.NO_WRAP))
             .apply()
     }
 
-    fun getGitHubToken(): String? {
-        val ctEncoded = prefs.getString(KEY_CIPHERTEXT, null) ?: return null
-        val ivEncoded = prefs.getString(KEY_IV, null) ?: return null
+    fun getSecret(ctKey: String, ivKey: String): String? {
+        val ctEncoded = prefs.getString(ctKey, null) ?: return null
+        val ivEncoded = prefs.getString(ivKey, null) ?: return null
         return try {
             val ct = Base64.decode(ctEncoded, Base64.NO_WRAP)
             val iv = Base64.decode(ivEncoded, Base64.NO_WRAP)
@@ -69,14 +83,12 @@ class SecureTokenStore(context: Context) {
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
             String(cipher.doFinal(ct), Charsets.UTF_8)
         } catch (_: Exception) {
-            clearGitHubToken()
+            clearSecret(ctKey, ivKey)
             null
         }
     }
 
-    fun clearGitHubToken() {
-        prefs.edit().remove(KEY_CIPHERTEXT).remove(KEY_IV).apply()
+    fun clearSecret(ctKey: String, ivKey: String) {
+        prefs.edit().remove(ctKey).remove(ivKey).apply()
     }
-
-    fun hasToken(): Boolean = !getGitHubToken().isNullOrBlank()
 }

@@ -1,0 +1,15 @@
+{
+  "name": "nova-builder-backend-service",
+  "version": "1.0.0",
+  "description": "Isolated Android APK/AAB build API, FIFO job queue, and worker service for Nova Builder",
+  "private": true,
+  "type": "commonjs",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/queue.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

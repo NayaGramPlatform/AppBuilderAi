@@ -49,6 +49,11 @@ service cloud.firestore {
         (!('secondaryColorHex' in data) || (data.secondaryColorHex is string && data.secondaryColorHex.matches('^#[0-9a-fA-F]{6}$'))) &&
         (!('statusBarColorHex' in data) || (data.statusBarColorHex is string && data.statusBarColorHex.matches('^#[0-9a-fA-F]{6}$'))) &&
         (!('navBarColorHex' in data) || (data.navBarColorHex is string && data.navBarColorHex.matches('^#[0-9a-fA-F]{6}$'))) &&
+        (!('minSdk' in data) || (data.minSdk is int && data.minSdk >= 24 && data.minSdk <= 35)) &&
+        (!('displayMode' in data) || (data.displayMode in ['standard', 'fullscreen', 'immersive', 'edge_to_edge'])) &&
+        (!('lightStatusBarIcons' in data) || (data.lightStatusBarIcons is bool)) &&
+        (!('signingAlias' in data) || (data.signingAlias is string && data.signingAlias.size() <= 80)) &&
+        (!('signingConfigured' in data) || (data.signingConfigured is bool)) &&
         (!('visualBlocksJson' in data) || (data.visualBlocksJson is string && data.visualBlocksJson.size() <= 60000)) &&
         (!('requestedPermissions' in data) || (data.requestedPermissions is string && data.requestedPermissions.size() <= 300)) &&
         (!('extraFolders' in data) || (data.extraFolders is string && data.extraFolders.size() <= 300)) &&
@@ -61,12 +66,15 @@ service cloud.firestore {
     function isValidBuildLog(data, userId, projectId) {
       return data.userId is string && data.userId == userId &&
         data.projectId is string && data.projectId == projectId &&
-        data.buildType in ['VALIDATION', 'APK_CONFIG', 'AAB_CONFIG', 'EXPORT_ZIP', 'GITHUB_SYNC'] &&
-        data.status in ['passed', 'warning', 'failed'] &&
+        data.buildType in ['VALIDATION', 'APK_CONFIG', 'AAB_CONFIG', 'APK_BUILD', 'AAB_BUILD', 'EXPORT_ZIP', 'IMPORT_ZIP', 'GITHUB_SYNC'] &&
+        data.status in ['passed', 'warning', 'failed', 'queued', 'preparing', 'building', 'completed', 'cancelled'] &&
         data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300 &&
         data.logText is string && data.logText.size() <= 25000 &&
         data.errorCount is int && data.errorCount >= 0 && data.errorCount <= 1000 &&
         data.warningCount is int && data.warningCount >= 0 && data.warningCount <= 1000 &&
+        (!('buildDurationMs' in data) || (data.buildDurationMs is int && data.buildDurationMs >= 0 && data.buildDurationMs <= 3600000)) &&
+        (!('artifactName' in data) || (data.artifactName is string && data.artifactName.size() <= 120)) &&
+        (!('jobId' in data) || (data.jobId is string && data.jobId.size() <= 80)) &&
         data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
@@ -87,9 +95,10 @@ service cloud.firestore {
           'framework', 'htmlCode', 'cssCode', 'jsCode', 'themeColorHex',
           'orientation', 'jsEnabled', 'zoomEnabled', 'fullscreenEnabled',
           'githubRepo', 'githubBranch', 'splashColorHex', 'secondaryColorHex',
-          'statusBarColorHex', 'navBarColorHex', 'visualBlocksJson',
-          'requestedPermissions', 'extraFolders', 'status', 'iconLabel',
-          'createdAt', 'updatedAt'
+          'statusBarColorHex', 'navBarColorHex', 'minSdk', 'displayMode',
+          'lightStatusBarIcons', 'signingAlias', 'signingConfigured',
+          'visualBlocksJson', 'requestedPermissions', 'extraFolders',
+          'status', 'iconLabel', 'createdAt', 'updatedAt'
         ]) &&
         isValidProject(incoming(), userId);
 
@@ -103,9 +112,10 @@ service cloud.firestore {
           'framework', 'htmlCode', 'cssCode', 'jsCode', 'themeColorHex',
           'orientation', 'jsEnabled', 'zoomEnabled', 'fullscreenEnabled',
           'githubRepo', 'githubBranch', 'splashColorHex', 'secondaryColorHex',
-          'statusBarColorHex', 'navBarColorHex', 'visualBlocksJson',
-          'requestedPermissions', 'extraFolders', 'status', 'iconLabel',
-          'updatedAt'
+          'statusBarColorHex', 'navBarColorHex', 'minSdk', 'displayMode',
+          'lightStatusBarIcons', 'signingAlias', 'signingConfigured',
+          'visualBlocksJson', 'requestedPermissions', 'extraFolders',
+          'status', 'iconLabel', 'updatedAt'
         ]);
 
       allow delete: if isOwner(userId) && isValidId(projectId);
@@ -123,7 +133,8 @@ service cloud.firestore {
           ]) &&
           incoming().keys().hasOnly([
             'userId', 'projectId', 'buildType', 'status', 'summary',
-            'logText', 'errorCount', 'warningCount', 'createdAt'
+            'logText', 'errorCount', 'warningCount', 'buildDurationMs',
+            'artifactName', 'jobId', 'createdAt'
           ]) &&
           isValidBuildLog(incoming(), userId, projectId);
 

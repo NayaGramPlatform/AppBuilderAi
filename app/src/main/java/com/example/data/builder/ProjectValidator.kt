@@ -8,9 +8,18 @@ import com.example.data.model.ValidationReport
 
 object ProjectValidator {
 
+    const val RESERVED_PLATFORM_PACKAGE = "org.nayagram.novabuilder"
     private val PACKAGE_REGEX = Regex("^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$")
     private val HEX_REGEX = Regex("^#[0-9a-fA-F]{6}$")
     private val VERSION_NAME_REGEX = Regex("^[0-9]+(\\.[0-9]+){0,2}(-[a-zA-Z0-9._-]+)?$")
+
+    fun isHexColorValid(value: String): Boolean = HEX_REGEX.matches(value.trim())
+
+    fun isReservedPackage(packageName: String): Boolean {
+        val normalized = packageName.trim().lowercase()
+        return normalized == RESERVED_PLATFORM_PACKAGE ||
+            normalized.startsWith("$RESERVED_PLATFORM_PACKAGE.")
+    }
 
     fun validate(project: AppProject, consoleEntries: List<ConsoleEntry> = emptyList()): ValidationReport {
         val issues = mutableListOf<DiagnosticIssue>()
@@ -28,17 +37,30 @@ object ProjectValidator {
             issues += DiagnosticIssue(LogSeverity.SUCCESS, "Config", "App name '${project.name}' is valid.")
         }
 
-        if (!PACKAGE_REGEX.matches(project.packageName.trim())) {
-            issues += DiagnosticIssue(
-                LogSeverity.ERROR,
-                "Manifest",
-                "Package name '${project.packageName}' is invalid. Use lowercase reverse-DNS (e.g. com.example.myapp)."
-            )
-        } else {
-            issues += DiagnosticIssue(LogSeverity.SUCCESS, "Manifest", "Package ID '${project.packageName}' passed.")
+        val normalizedPkg = project.packageName.trim().lowercase()
+        when {
+            !PACKAGE_REGEX.matches(project.packageName.trim()) -> {
+                issues += DiagnosticIssue(
+                    LogSeverity.ERROR,
+                    "Manifest",
+                    "Package name '${project.packageName}' is invalid. Use lowercase reverse-DNS (e.g. com.example.myapp)."
+                )
+            }
+            isReservedPackage(normalizedPkg) -> {
+                issues += DiagnosticIssue(
+                    LogSeverity.ERROR,
+                    "Manifest",
+                    "Package ID '$normalizedPkg' is reserved for Nova Builder itself. Choose a unique package ID for your generated app."
+                )
+            }
+            else -> {
+                issues += DiagnosticIssue(LogSeverity.SUCCESS, "Manifest", "Package ID '${project.packageName}' passed.")
+            }
         }
 
-        if (!VERSION_NAME_REGEX.matches(project.versionName.trim())) {
+        if (project.versionName.isBlank()) {
+            issues += DiagnosticIssue(LogSeverity.ERROR, "Gradle", "versionName cannot be empty.")
+        } else if (!VERSION_NAME_REGEX.matches(project.versionName.trim())) {
             issues += DiagnosticIssue(
                 LogSeverity.WARNING,
                 "Gradle",
@@ -46,16 +68,43 @@ object ProjectValidator {
             )
         }
 
-        if (project.versionCode < 1L) {
-            issues += DiagnosticIssue(LogSeverity.ERROR, "Gradle", "versionCode must be >= 1.")
+        if (project.versionCode !in 1L..999_999L) {
+            issues += DiagnosticIssue(LogSeverity.ERROR, "Gradle", "versionCode must be between 1 and 999999.")
         }
 
-        if (!HEX_REGEX.matches(project.themeColorHex.trim())) {
+        if (project.minSdk !in 24L..35L) {
             issues += DiagnosticIssue(
                 LogSeverity.ERROR,
-                "Theme",
-                "Theme color '${project.themeColorHex}' must be a 6-digit hex code like #1D4ED8."
+                "Gradle",
+                "minSdk (${project.minSdk}) must be between API 24 (Android 7.0) and API 35 (Android 15)."
             )
+        } else {
+            issues += DiagnosticIssue(LogSeverity.SUCCESS, "Gradle", "minSdk API ${project.minSdk} is valid.")
+        }
+
+        if (project.displayMode !in com.example.data.model.DisplayMode.allowedIds) {
+            issues += DiagnosticIssue(
+                LogSeverity.ERROR,
+                "Display",
+                "Display mode '${project.displayMode}' is invalid. Use standard, fullscreen, immersive, or edge_to_edge."
+            )
+        }
+
+        val colorChecks = listOf(
+            "Theme color" to project.themeColorHex,
+            "Secondary color" to project.secondaryColorHex,
+            "Splash color" to project.splashColorHex,
+            "Status bar color" to project.statusBarColorHex,
+            "Navigation bar color" to project.navBarColorHex
+        )
+        colorChecks.forEach { (label, hex) ->
+            if (!isHexColorValid(hex)) {
+                issues += DiagnosticIssue(
+                    LogSeverity.ERROR,
+                    "Theme",
+                    "$label '$hex' must be a 6-digit hex code like #1D4ED8."
+                )
+            }
         }
 
         // 2. HTML checks

@@ -670,7 +670,7 @@ function ngToast(message) {
         val slug = template.id.replace("_", "")
         return AppProject(
             name = template.title,
-            packageName = "com.ngappbuilder.$slug",
+            packageName = "com.novabuilder.$slug",
             versionName = "1.0.0",
             versionCode = 1L,
             framework = ProjectFramework.HTML_WEB.name,
