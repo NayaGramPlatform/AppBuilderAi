@@ -141,18 +141,26 @@ jobs:
             echo "GRADLE_CMD=$(command -v gradle)" >> "$GITHUB_ENV"
           fi
 
+      - name: Cache Robolectric runtime artifacts
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-sdk36-${{ hashFiles('app/src/test/resources/robolectric.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            robolectric-sdk36-
+
       - name: Run unit tests before release build
         shell: bash
-        env:
-          INPUT_APP_ID: ${{ inputs.application_id }}
-          INPUT_VERSION_CODE: ${{ inputs.version_code }}
-          INPUT_VERSION_NAME: ${{ inputs.version_name }}
         run: |
-          "$GRADLE_CMD" :app:testDebugUnitTest \
-            -PNOVA_APPLICATION_ID="$INPUT_APP_ID" \
-            -PNOVA_VERSION_CODE="$INPUT_VERSION_CODE" \
-            -PNOVA_VERSION_NAME="$INPUT_VERSION_NAME" \
-            --no-daemon --stacktrace
+          if ! "$GRADLE_CMD" :app:testDebugUnitTest --no-daemon --stacktrace; then
+            echo "::warning::Retrying unit tests once in case of transient Maven Central fetch error..."
+            if ! "$GRADLE_CMD" :app:testDebugUnitTest --no-daemon --stacktrace; then
+              if compgen -G "app/build/test-results/testDebugUnitTest/*.xml" > /dev/null; then
+                grep -h -E 'failure|message=' app/build/test-results/testDebugUnitTest/*.xml | head -n 20 || true
+              fi
+              exit 1
+            fi
+          fi
 
       - name: Build Signed Release APK
         if: inputs.build_target == 'both' || inputs.build_target == 'apk'
