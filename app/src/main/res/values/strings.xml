@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">NG AppBuilder</string>
+    <string name="app_name">Nova Builder</string>
     <string name="brand_tagline">Build Your Own Apps</string>
     <string name="sign_in_google">Sign in with Google</string>
     <string name="sign_out">Sign Out</string>

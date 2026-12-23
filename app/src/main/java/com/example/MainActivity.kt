@@ -233,14 +233,14 @@ private fun NGStudioShell(currentUserId: String) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Image(
                                     painter = painterResource(id = R.drawable.ic_ng_appbuilder_fg),
-                                    contentDescription = "NG AppBuilder icon",
+                                    contentDescription = "Nova Builder icon",
                                     modifier = Modifier
                                         .size(30.dp)
                                         .clip(RoundedCornerShape(8.dp))
                                 )
                                 Spacer(Modifier.width(10.dp))
                                 Text(
-                                    text = "NG AppBuilder",
+                                    text = "Nova Builder",
                                     style = MaterialTheme.typography.titleLarge
                                 )
                             }

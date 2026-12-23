@@ -64,7 +64,7 @@ object TemplateCatalog {
   <main class="container">
     <section class="hero">
       <h2>Fresh Tech Picks</h2>
-      <p>Clean, fast mobile shopping built right inside NG AppBuilder.</p>
+      <p>Clean, fast mobile shopping built right inside Nova Builder.</p>
     </section>
 
     <section class="grid" id="productGrid"></section>
@@ -501,7 +501,7 @@ render();
 </head>
 <body>
   <main class="shell">
-    <span class="chip">NG AppBuilder</span>
+    <span class="chip">Nova Builder</span>
     <h1>Hello, Android!</h1>
     <p>Paste or edit HTML, CSS, and JavaScript to preview live.</p>
     <button id="helloBtn">Tap Me</button>

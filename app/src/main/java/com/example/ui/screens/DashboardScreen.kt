@@ -109,7 +109,7 @@ fun DashboardScreen(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_hero_dashboard),
-                    contentDescription = "NG AppBuilder workspace hero banner",
+                    contentDescription = "Nova Builder workspace hero banner",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )

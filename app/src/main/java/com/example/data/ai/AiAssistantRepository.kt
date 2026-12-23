@@ -45,7 +45,7 @@ class AiAssistantRepository {
     private val systemPrompt = content {
         text(
             """
-            You are the Smart Error & Coding Assistant inside NG AppBuilder, a modern Android app building platform where creators build apps with HTML, CSS, JavaScript, templates, and Android Gradle / GitHub Actions exports.
+            You are the Smart Error & Coding Assistant inside Nova Builder, a modern Android app building platform where creators build apps with HTML, CSS, JavaScript, templates, and Android Gradle / GitHub Actions exports.
             Guidelines:
             - Respond clearly in the same language as the user (Bengali if the user writes in Bengali, otherwise English).
             - Explain errors clearly with root cause + concrete fix code snippet.

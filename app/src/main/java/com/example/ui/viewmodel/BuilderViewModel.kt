@@ -165,7 +165,7 @@ class BuilderViewModel(
             ChatMessage(
                 id = "welcome",
                 isUser = false,
-                text = "Welcome to NG AppBuilder AI! Ask me to explain any HTML/CSS/JS error, check your Android build settings, or write a mobile UI component. বাংলা বা ইংরেজিতে প্রশ্ন করতে পারেন।"
+                text = "Welcome to Nova Builder AI! Ask me to explain any HTML/CSS/JS error, check your Android build settings, or write a mobile UI component. বাংলা বা ইংরেজিতে প্রশ্ন করতে পারেন।"
             )
         )
     )
@@ -979,9 +979,9 @@ class BuilderViewModel(
         _currentTab.value = StudioDestination.ASSISTANT
         val report = _validationReport.value
         val prompt = if (report != null && (report.errorCount > 0 || report.warningCount > 0)) {
-            "Analyze the errors and warnings in my active NG AppBuilder project and explain how to fix each one with exact code."
+            "Analyze the errors and warnings in my active Nova Builder project and explain how to fix each one with exact code."
         } else {
-            "Review my active NG AppBuilder HTML, CSS, and JavaScript code for potential bugs, mobile responsiveness issues, and improvements."
+            "Review my active Nova Builder HTML, CSS, and JavaScript code for potential bugs, mobile responsiveness issues, and improvements."
         }
         sendAiMessage(prompt)
     }

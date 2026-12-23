@@ -1,14 +1,14 @@
-# NG AppBuilder
+# Nova Builder
 
 **Build Your Own Apps** — A modular, extensible Android App Development Platform designed to take creators from HTML/CSS/JS ideas to real, buildable Android projects with live preview, GitHub integration, and an AI-powered Smart Error Assistant.
 
-> **License Notice (Draft — Not Legal Advice):** NG AppBuilder uses a **Source-Available Custom License** with a Dual-Licensing path ([`LICENSE`](LICENSE) & [`TRADEMARK_AND_COPYRIGHT.md`](TRADEMARK_AND_COPYRIGHT.md)). It is **not** an OSI-approved Open Source license. Commercial use, Play Store publication, rebranding, and AdMob monetization require prior written permission from the Owner. Legal terms should be reviewed by qualified counsel before public commercial launch.
+> **License Notice (Draft — Not Legal Advice):** Nova Builder uses a **Source-Available Custom License** with a Dual-Licensing path ([`LICENSE`](LICENSE) & [`TRADEMARK_AND_COPYRIGHT.md`](TRADEMARK_AND_COPYRIGHT.md)). It is **not** an OSI-approved Open Source license. Commercial use, Play Store publication, rebranding, and AdMob monetization require prior written permission from the Owner. Legal terms should be reviewed by qualified counsel before public commercial launch.
 
 ---
 
 ## Architecture Overview (Phase 03)
 
-NG AppBuilder separates responsibilities cleanly so new runtime engines (Flutter, React Native) and dedicated cloud build servers can be plugged in without rewriting the studio UI:
+Nova Builder separates responsibilities cleanly so new runtime engines (Flutter, React Native) and dedicated cloud build servers can be plugged in without rewriting the studio UI (official repo: `https://github.com/NayaGramPlatform/NovaBuilder`):
 
 ```text
 app/src/main/java/com/example/

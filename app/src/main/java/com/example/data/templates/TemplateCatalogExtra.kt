@@ -2,7 +2,7 @@ package com.example.data.templates
 
 /**
  * Additional ready-made responsive HTML/CSS/JS templates introduced in Phase 03
- * so NG AppBuilder ships all 11 required starter apps.
+ * so Nova Builder ships all 11 required starter apps.
  */
 object TemplateCatalogExtra {
 

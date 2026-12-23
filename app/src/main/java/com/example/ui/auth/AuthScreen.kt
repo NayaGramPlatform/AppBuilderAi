@@ -266,7 +266,7 @@ fun AuthScreen(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_auth_banner),
-                    contentDescription = "NG AppBuilder developer studio illustration",
+                    contentDescription = "Nova Builder developer studio illustration",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -287,7 +287,7 @@ fun AuthScreen(
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.ic_ng_appbuilder_fg),
-                        contentDescription = "NG AppBuilder emblem",
+                        contentDescription = "Nova Builder emblem",
                         modifier = Modifier
                             .size(52.dp)
                             .clip(RoundedCornerShape(14.dp))
@@ -295,7 +295,7 @@ fun AuthScreen(
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "NG AppBuilder",
+                            text = "Nova Builder",
                             style = MaterialTheme.typography.headlineMedium,
                             color = Color.White,
                             fontWeight = FontWeight.Bold

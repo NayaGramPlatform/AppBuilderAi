@@ -363,7 +363,7 @@ fun FileManagerPane(
                 Button(
                     onClick = {
                         if (fileName.isNotBlank()) {
-                            onCreateFile(targetFolder, fileName, "<!-- Created in NG AppBuilder -->\n")
+                            onCreateFile(targetFolder, fileName, "<!-- Created in Nova Builder -->\n")
                         }
                         showNewFileDialog = false
                     },

@@ -42,7 +42,7 @@ data class GeneratedVisualCode(
 )
 
 /**
- * Pure Kotlin engine for NG AppBuilder's Visual App Builder:
+ * Pure Kotlin engine for Nova Builder's Visual App Builder:
  * - JSON serialization/deserialization persisted inside AppProject.visualBlocksJson
  * - Safe block reordering
  * - Clean, responsive HTML + CSS generation synced directly into project code

@@ -35,7 +35,7 @@ data class CodeSuggestion(
 )
 
 /**
- * Pure Kotlin engine backing NG AppBuilder's Advanced Code Editor:
+ * Pure Kotlin engine backing Nova Builder's Advanced Code Editor:
  * - Syntax highlighting for HTML, CSS, JavaScript, and JSON
  * - Auto-indentation & formatting
  * - Auto-closing brackets, quotes, and HTML tags

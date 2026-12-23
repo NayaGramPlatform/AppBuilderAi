@@ -77,12 +77,12 @@ internal fun GitHubIntegrationCard(
     onExportGitHub: (repo: String, branch: String, commitMessage: String) -> Unit
 ) {
     var repoInput by remember(project?.id, project?.githubRepo) {
-        mutableStateOf(project?.githubRepo?.ifBlank { "NayaGramPlatform/NGAppBuilder" } ?: "NayaGramPlatform/NGAppBuilder")
+        mutableStateOf(project?.githubRepo?.ifBlank { "NayaGramPlatform/NovaBuilder" } ?: "NayaGramPlatform/NovaBuilder")
     }
     var branchInput by remember(project?.id, project?.githubBranch) {
         mutableStateOf(project?.githubBranch?.ifBlank { "main" } ?: "main")
     }
-    var commitMessage by remember { mutableStateOf("Sync NG AppBuilder project files") }
+    var commitMessage by remember { mutableStateOf("Sync Nova Builder project files") }
     var tokenInput by remember { mutableStateOf("") }
     var showCreateRepoDialog by remember { mutableStateOf(false) }
     var showCreateBranchDialog by remember { mutableStateOf(false) }

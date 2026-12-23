@@ -1,5 +1,5 @@
 {
-  "name": "NG AppBuilder",
+  "name": "Nova Builder",
   "description": "Modern app building platform with HTML/CSS/JS editor, live preview, templates, asset management, GitHub import/export, Android APK/AAB build configuration, and AI-powered error assistant.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

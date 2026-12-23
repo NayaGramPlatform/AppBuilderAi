@@ -31,7 +31,7 @@ function validProjectPayload(uid, overrides = {}) {
     jsEnabled: true,
     zoomEnabled: false,
     fullscreenEnabled: false,
-    githubRepo: "NayaGramPlatform/NGAppBuilder",
+    githubRepo: "NayaGramPlatform/NovaBuilder",
     githubBranch: "main",
     splashColorHex: "#0F287A",
     secondaryColorHex: "#0891B2",

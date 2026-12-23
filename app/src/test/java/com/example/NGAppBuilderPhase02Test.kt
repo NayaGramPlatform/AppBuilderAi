@@ -31,7 +31,7 @@ class NGAppBuilderPhase02Test {
         themeColorHex = "#1D4ED8",
         splashColorHex = "#0F287A",
         requestedPermissions = "INTERNET,VIBRATE,CAMERA",
-        githubRepo = "NayaGramPlatform/NGAppBuilder",
+        githubRepo = "NayaGramPlatform/NovaBuilder",
         githubBranch = "develop",
         extraFolders = "assets,pages,icons",
         htmlCode = "<!DOCTYPE html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"></head><body><h1>Hi</h1></body></html>",

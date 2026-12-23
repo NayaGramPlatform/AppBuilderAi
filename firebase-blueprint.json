@@ -2,7 +2,7 @@
   "entities": {
     "AppProject": {
       "title": "AppProject",
-      "description": "User-authored web/hybrid Android app project stored inside NG AppBuilder.",
+      "description": "User-authored web/hybrid Android app project stored inside Nova Builder.",
       "type": "object",
       "properties": {
         "userId": {

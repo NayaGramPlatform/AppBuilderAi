@@ -31,7 +31,7 @@ data class GitHubRepoResponse(
 
 data class GitHubCreateRepoRequest(
     val name: String,
-    val description: String = "Created with NG AppBuilder",
+    val description: String = "Created with Nova Builder",
     val `private`: Boolean = false,
     val auto_init: Boolean = true
 )
@@ -185,7 +185,7 @@ class GitHubService {
         .addInterceptor { chain ->
             val req = chain.request().newBuilder()
                 .header("Accept", "application/vnd.github+json")
-                .header("User-Agent", "NGAppBuilder-Android")
+                .header("User-Agent", "NovaBuilder-Android")
                 .build()
             chain.proceed(req)
         }
@@ -393,7 +393,7 @@ class GitHubService {
             val auth = "Bearer ${token.trim()}"
             val meta = api.getRepo(owner, repo, auth)
             val targetBranch = branch.trim().ifBlank { meta.default_branch }
-            val safeMessage = commitMessage.trim().ifBlank { "Sync ${project.name} from NG AppBuilder" }
+            val safeMessage = commitMessage.trim().ifBlank { "Sync ${project.name} from Nova Builder" }
             val files = AndroidProjectExporter.buildExportFiles(project.copy(githubBranch = targetBranch))
 
             val pushed = mutableListOf<String>()

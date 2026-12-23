@@ -184,7 +184,7 @@ object ProjectValidator {
             else -> "All checks passed! Ready to export Android Gradle project."
         }
         val logText = buildString {
-            appendLine("NG AppBuilder Static & Manifest Audit")
+            appendLine("Nova Builder Static & Manifest Audit")
             appendLine("Project: ${project.name} (${project.packageName})")
             appendLine("Version: ${project.versionName} (${project.versionCode})")
             appendLine("----------------------------------------")

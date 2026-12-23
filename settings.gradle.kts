@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "NG AppBuilder"
+rootProject.name = "Nova Builder"
 
 include(":app")
