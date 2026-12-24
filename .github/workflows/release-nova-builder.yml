@@ -23,13 +23,11 @@ on:
         default: ""
         type: string
   push:
-    tags:
-      - "v*"
     branches:
       - main
       - master
-    paths:
-      - "app/build.gradle.kts"
+    tags:
+      - "v*"
 
 permissions:
   contents: write
@@ -58,18 +56,19 @@ jobs:
             echo "::error::Could not parse versionName/versionCode from app/build.gradle.kts"
             exit 1
           fi
+          SAFE_VERSION="$(printf '%s' "$VERSION_NAME" | tr ' ' '-' | tr -cd 'A-Za-z0-9._-')"
           if [ -n "$INPUT_RELEASE_TAG" ]; then
             RELEASE_TAG="$INPUT_RELEASE_TAG"
           elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
             RELEASE_TAG="$GITHUB_REF_NAME"
           else
-            SAFE_VERSION="$(printf '%s' "$VERSION_NAME" | tr ' ' '-' | tr -cd 'A-Za-z0-9._-')"
             RELEASE_TAG="v${SAFE_VERSION}"
           fi
           RELEASE_TITLE="Nova Builder v${VERSION_NAME} (Play Store Signed)"
           {
             echo "VERSION_NAME=$VERSION_NAME"
             echo "VERSION_CODE=$VERSION_CODE"
+            echo "SAFE_VERSION=$SAFE_VERSION"
             echo "RELEASE_TAG=$RELEASE_TAG"
             echo "RELEASE_TITLE=$RELEASE_TITLE"
           } >> "$GITHUB_ENV"
@@ -200,12 +199,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          RELEASE_DIR="$RUNNER_TEMP/release-assets"
+          rm -rf "$RELEASE_DIR"
+          mkdir -p "$RELEASE_DIR"
           ASSETS=()
           if compgen -G "app/build/outputs/apk/release/*.apk" > /dev/null; then
-            for f in app/build/outputs/apk/release/*.apk; do ASSETS+=("$f"); done
+            SRC_APK="$(ls app/build/outputs/apk/release/*.apk | head -n 1)"
+            OUT_APK="$RELEASE_DIR/NovaBuilder-v${SAFE_VERSION}-release.apk"
+            cp "$SRC_APK" "$OUT_APK"
+            ASSETS+=("$OUT_APK")
           fi
           if compgen -G "app/build/outputs/bundle/release/*.aab" > /dev/null; then
-            for f in app/build/outputs/bundle/release/*.aab; do ASSETS+=("$f"); done
+            SRC_AAB="$(ls app/build/outputs/bundle/release/*.aab | head -n 1)"
+            OUT_AAB="$RELEASE_DIR/NovaBuilder-v${SAFE_VERSION}-release.aab"
+            cp "$SRC_AAB" "$OUT_AAB"
+            ASSETS+=("$OUT_AAB")
           fi
           if [ ${#ASSETS[@]} -eq 0 ]; then
             echo "::error::No signed APK/AAB artifacts found to publish."
@@ -263,7 +271,7 @@ jobs:
         if: always()
         shell: bash
         run: |
-          rm -f "$RUNNER_TEMP/nova-release.jks" "$RUNNER_TEMP/checksums.txt" "$RUNNER_TEMP/release-notes.md"
+          rm -rf "$RUNNER_TEMP/nova-release.jks" "$RUNNER_TEMP/checksums.txt" "$RUNNER_TEMP/release-notes.md" "$RUNNER_TEMP/release-assets"
 
       - name: Upload Signed Release APK
         if: env.BUILD_TARGET == 'both' || env.BUILD_TARGET == 'apk'
