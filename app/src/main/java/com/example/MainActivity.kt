@@ -6,8 +6,15 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -15,10 +22,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -34,17 +44,22 @@ import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -60,11 +75,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -72,10 +91,10 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.model.UiState
 import com.example.data.repository.ProjectRepository
 import com.example.firebase.configureAppCheck
-import com.example.firebase.isFirebaseAvailable
-import com.example.firebase.safeFirebaseAuth
+import com.example.firebase.isFirebaseInitialized
 import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.performSignOut
+import com.example.ui.components.AnimatedSplashOverlay
 import com.example.ui.components.CreateProjectDialog
 import com.example.ui.components.RoadmapSheet
 import com.example.ui.components.TemplatesAndSnippetsSheet
@@ -84,7 +103,10 @@ import com.example.ui.screens.BuildCenterScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.EditorScreen
 import com.example.ui.screens.PreviewScreen
+import com.example.ui.theme.CyanBright
+import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.NGAppBuilderTheme
+import com.example.ui.theme.StatusWarning
 import com.example.ui.viewmodel.BuilderViewModel
 import com.example.ui.viewmodel.StudioDestination
 import com.google.firebase.Firebase
@@ -101,8 +123,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
+            var showSplash by remember { mutableStateOf(true) }
             NGAppBuilderTheme {
-                AppRoot()
+                Box(modifier = Modifier.fillMaxSize()) {
+                    AppRoot()
+                    if (showSplash) {
+                        AnimatedSplashOverlay(onFinished = { showSplash = false })
+                    }
+                }
             }
         }
     }
@@ -111,47 +139,98 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AppRoot() {
     val context = LocalContext.current
-    val firebaseReady = remember(context) { isFirebaseAvailable(context) }
+    val firebaseReady = remember(context) { isFirebaseInitialized(context) }
 
     if (!firebaseReady) {
-        // Play Store build without google-services.json: launch straight into Local Studio Mode (crash-free!)
-        key("local_studio") {
-            NGStudioShell(currentUserId = "local_studio", isLocalMode = true)
-        }
+        FirebaseConfigRequiredScreen()
         return
     }
 
-    val auth = remember(context) { safeFirebaseAuth(context) }
-    if (auth == null) {
-        key("local_studio") {
-            NGStudioShell(currentUserId = "local_studio", isLocalMode = true)
-        }
-        return
-    }
+    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
 
-    var currentUser by remember { mutableStateOf(auth.currentUser) }
-
-    DisposableEffect(auth) {
-        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-            currentUser = firebaseAuth.currentUser
+    DisposableEffect(Unit) {
+        val listener = FirebaseAuth.AuthStateListener { auth ->
+            currentUser = auth.currentUser
         }
-        auth.addAuthStateListener(listener)
-        onDispose { auth.removeAuthStateListener(listener) }
+        Firebase.auth.addAuthStateListener(listener)
+        onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
     val user = currentUser
     if (user == null) {
-        AuthScreen(onAuthSuccess = { currentUser = auth.currentUser })
+        AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
     } else {
         key(user.uid) {
-            NGStudioShell(currentUserId = user.uid, isLocalMode = false)
+            NGStudioShell(currentUserId = user.uid)
+        }
+    }
+}
+
+@Composable
+private fun FirebaseConfigRequiredScreen() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF060E21))
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = Color(0xFF0D1830),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, Color(0xFF1F335A), RoundedCornerShape(24.dp))
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.nova_builder_logo),
+                    contentDescription = "Nova Builder Logo",
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(CircleShape)
+                )
+                Icon(
+                    Icons.Rounded.WarningAmber,
+                    contentDescription = null,
+                    tint = StatusWarning,
+                    modifier = Modifier.size(32.dp)
+                )
+                Text(
+                    text = "Firebase Setup Required",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "এই বিল্ডের প্যাকেজ নাম '${BuildConfig.APPLICATION_ID}' এর জন্য google-services.json কনফিগার করা হয়নি। Firebase Console থেকে নতুন google-services.json যুক্ত করে পুনরায় বিল্ড করুন।",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFFB8C7E0),
+                    textAlign = TextAlign.Center
+                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xFF162544)
+                ) {
+                    Text(
+                        text = "v${BuildConfig.VERSION_NAME} · ${BuildConfig.APPLICATION_ID}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                        color = CyanBright,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+            }
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NGStudioShell(currentUserId: String, isLocalMode: Boolean = false) {
+private fun NGStudioShell(currentUserId: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -161,14 +240,12 @@ private fun NGStudioShell(currentUserId: String, isLocalMode: Boolean = false) {
         factory = viewModelFactory {
             addInitializer(BuilderViewModel::class) {
                 val appCtx = context.applicationContext
-                val repo = if (isLocalMode) {
-                    ProjectRepository.createLocal(appCtx)
-                } else {
-                    ProjectRepository(appCtx)
-                }
+                val db = FirebaseFirestore.getInstance(
+                    appCtx.getString(R.string.firestore_database_id)
+                )
                 BuilderViewModel(
                     appContext = appCtx,
-                    projectRepository = repo
+                    projectRepository = ProjectRepository(db)
                 )
             }
         }
@@ -252,76 +329,146 @@ private fun NGStudioShell(currentUserId: String, isLocalMode: Boolean = false) {
             val useRail = maxWidth >= 600.dp
 
             Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
                 contentWindowInsets = WindowInsets.safeDrawing,
-                snackbarHost = { SnackbarHost(snackbarHostState) },
+                snackbarHost = {
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier.padding(bottom = 52.dp, start = 8.dp, end = 8.dp)
+                    ) { data ->
+                        Snackbar(
+                            snackbarData = data,
+                            shape = RoundedCornerShape(14.dp),
+                            containerColor = Color(0xFF0F1B33),
+                            contentColor = Color.White,
+                            actionColor = CyanBright
+                        )
+                    }
+                },
                 topBar = {
-                    TopAppBar(
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        ),
-                        title = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.ic_ng_appbuilder_fg),
-                                    contentDescription = "Nova Builder icon",
-                                    modifier = Modifier
-                                        .size(30.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Text(
-                                    text = "Nova Builder",
-                                    style = MaterialTheme.typography.titleLarge
-                                )
-                            }
-                        },
-                        actions = {
-                            IconButton(
-                                onClick = { viewModel.toggleDarkTheme(isDark) },
-                                modifier = Modifier.testTag("theme_toggle_button")
-                            ) {
-                                Icon(
-                                    if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                                    contentDescription = "Toggle theme"
-                                )
-                            }
-                            IconButton(
-                                onClick = {
-                                    if (!isLocalMode) {
-                                        performSignOut(
-                                            credentialManager = credentialManager,
-                                            scope = scope,
-                                            context = context
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        TopAppBar(
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = MaterialTheme.colorScheme.surface
+                            ),
+                            title = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.White)
+                                            .border(
+                                                1.dp,
+                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                                CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Image(
+                                            painter = painterResource(id = R.drawable.nova_builder_logo),
+                                            contentDescription = "Nova Builder official logo",
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .clip(CircleShape)
                                         )
                                     }
-                                },
-                                modifier = Modifier.testTag("sign_out_button")
-                            ) {
-                                Icon(Icons.Rounded.Logout, contentDescription = "Sign out")
+                                    Spacer(Modifier.width(10.dp))
+                                    Column {
+                                        Text(
+                                            text = "Nova Builder",
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                letterSpacing = (-0.2).sp
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "v${BuildConfig.VERSION_NAME}",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = JetBrainsMonoFamily,
+                                                fontSize = 10.sp
+                                            ),
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            },
+                            actions = {
+                                IconButton(
+                                    onClick = { viewModel.toggleDarkTheme(isDark) },
+                                    modifier = Modifier.testTag("theme_toggle_button")
+                                ) {
+                                    Icon(
+                                        if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                        contentDescription = "Toggle theme",
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        performSignOut(
+                                            credentialManager = credentialManager,
+                                            scope = scope
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("sign_out_button")
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Logout,
+                                        contentDescription = "Sign out",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
-                        }
-                    )
+                        )
+                        HorizontalDivider(
+                            thickness = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+                    }
                 },
                 bottomBar = {
                     if (!useRail) {
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 3.dp
-                        ) {
-                            navItems.forEach { item ->
-                                val selected = currentTab == item.destination
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { viewModel.selectTab(item.destination) },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                                            contentDescription = item.label
-                                        )
-                                    },
-                                    label = { Text(item.label) },
-                                    modifier = Modifier.testTag("nav_${item.destination.name.lowercase()}")
-                                )
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            HorizontalDivider(
+                                thickness = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant
+                            )
+                            NavigationBar(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                tonalElevation = 0.dp
+                            ) {
+                                navItems.forEach { item ->
+                                    val selected = currentTab == item.destination
+                                    NavigationBarItem(
+                                        selected = selected,
+                                        onClick = { viewModel.selectTab(item.destination) },
+                                        colors = NavigationBarItemDefaults.colors(
+                                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                                            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                        ),
+                                        icon = {
+                                            Icon(
+                                                imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                                contentDescription = item.label
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                item.label,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                ),
+                                                maxLines = 1
+                                            )
+                                        },
+                                        modifier = Modifier.testTag("nav_${item.destination.name.lowercase()}")
+                                    )
+                                }
                             }
                         }
                     }
@@ -352,7 +499,14 @@ private fun NGStudioShell(currentUserId: String, isLocalMode: Boolean = false) {
                     }
 
                     Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-                        AnimatedContent(targetState = currentTab, label = "tab_content") { tab ->
+                        AnimatedContent(
+                            targetState = currentTab,
+                            transitionSpec = {
+                                fadeIn(animationSpec = tween(180)) togetherWith
+                                    fadeOut(animationSpec = tween(120))
+                            },
+                            label = "tab_content"
+                        ) { tab ->
                             when (tab) {
                                 StudioDestination.STUDIO -> DashboardScreen(
                                     projectsState = projectsState,

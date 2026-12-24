@@ -110,6 +110,20 @@ class AiAssistantRepository {
         consoleLogs: List<ConsoleEntry>,
         onChunk: (String) -> Unit
     ): String {
+        val isReady = try {
+            com.google.firebase.FirebaseApp.getInstance()
+            true
+        } catch (_: IllegalStateException) {
+            false
+        }
+        if (!isReady) {
+            throw IllegalStateException(
+                "AI Assistant সংযোগের জন্য এই অ্যাপ বিল্ডের Firebase কনফিগারেশন (${com.example.BuildConfig.APPLICATION_ID}) পাওয়া যায়নি।\n\n" +
+                    "সমাধান:\n" +
+                    "1. Firebase Console-এ '${com.example.BuildConfig.APPLICATION_ID}' প্যাকেজ নাম ও Release SHA-1/SHA-256 যোগ করুন।\n" +
+                    "2. নতুন google-services.json ডাউনলোড করে app/ ফোল্ডারে (বা GitHub Secret GOOGLE_SERVICES_JSON_BASE64-এ) আপডেট করে পুনরায় বিল্ড করুন।"
+            )
+        }
         val contextSummary = buildString {
             if (activeProject != null) {
                 appendLine("[Active Project Context]")

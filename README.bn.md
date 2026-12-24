@@ -4,7 +4,7 @@
 
 [![License: Proprietary - All Rights Reserved](https://img.shields.io/badge/License-All%20Rights%20Reserved-1D4ED8?style=for-the-badge)](LICENSE)
 [![Commercial & Ads: Owner Only](https://img.shields.io/badge/Play%20Store%20%26%20Ads-Owner%20Only-059669?style=for-the-badge)](TRADEMARK_AND_COPYRIGHT.md)
-[![Version](https://img.shields.io/badge/Version-1.0.0-0891B2?style=for-the-badge)](https://github.com/NayaGramPlatform/NovaBuilder)
+[![Version](https://img.shields.io/badge/Version-5.4.11%20NB-0062FF?style=for-the-badge)](https://github.com/NayaGramPlatform/NovaBuilder)
 
 **Build Your Own Apps** — একটি আধুনিক, নিরাপদ ও মডিউলার Android App Development Platform। এখানে HTML, CSS, JavaScript অথবা Visual Builder ব্যবহার করে Android অ্যাপ ডিজাইন, লাইভ প্রিভিউ, প্রোজেক্ট ম্যানেজমেন্ট, GitHub CI/CD এবং AI কোডিং সহায়তা পাওয়া যায়।
 
@@ -19,7 +19,7 @@
 - **অফিশিয়াল GitHub রিপোজিটরি:** `https://github.com/NayaGramPlatform/NovaBuilder`
 - **Google Play অ্যাপের নাম:** `Nova Builder`
 - **লক্ষ্য Release Package ID:** `org.nayagram.novabuilder`
-- **বর্তমান ভার্সন:** `1.0.0` (`versionCode: 1`)
+- **বর্তমান ভার্সন:** `5.4.11 NB` (`versionCode: 2`)
 - **সমর্থিত Android SDK:** `minSdk 24` – `targetSdk 37`
 
 ```text

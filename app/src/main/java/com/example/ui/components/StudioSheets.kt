@@ -277,12 +277,15 @@ fun TemplatesAndSnippetsSheet(
             }
             if (!showingSnippets) {
                 Spacer(Modifier.height(8.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                LazyRow(
+                    contentPadding = PaddingValues(end = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     items(categories) { cat ->
                         androidx.compose.material3.FilterChip(
                             selected = selectedCategory == cat,
                             onClick = { selectedCategory = cat },
-                            label = { Text(cat) }
+                            label = { Text(cat, maxLines = 1, softWrap = false) }
                         )
                     }
                 }
@@ -298,7 +301,8 @@ fun TemplatesAndSnippetsSheet(
                     items(visibleTemplates, key = { it.id }) { tpl ->
                         Card(
                             shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column {

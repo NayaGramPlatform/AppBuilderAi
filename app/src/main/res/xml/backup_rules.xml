@@ -2,5 +2,5 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="ng_secure_local_prefs.xml" />
     <exclude domain="sharedpref" path="nova_signing_meta.xml" />
-    <!-- Context.noBackupFilesDir (nova_signing) is excluded from Android backups automatically. -->
+    <exclude domain="no_backup" path="nova_signing" />
 </full-backup-content>

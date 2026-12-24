@@ -99,7 +99,7 @@ document.getElementById("contactForm").addEventListener("submit", (e) => {
 <body>
   <main class="wrap">
     <section class="profile">
-      <div class="avatar">NG</div>
+      <div class="avatar">AR</div>
       <h1>Amina Rahman</h1>
       <p>Mobile & Web UI Developer</p>
       <div class="chips"><span>HTML5</span><span>CSS3</span><span>JavaScript</span><span>Android</span></div>
@@ -383,7 +383,7 @@ render();
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NG Calculator</title>
+  <title>Nova Calculator</title>
 </head>
 <body>
   <main class="calc">

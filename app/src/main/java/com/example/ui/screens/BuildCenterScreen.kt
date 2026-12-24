@@ -152,7 +152,8 @@ fun BuildCenterScreen(
         item {
             Card(
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -160,19 +161,20 @@ fun BuildCenterScreen(
                         Icon(Icons.Rounded.Build, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "Nova Builder — Build Engine",
+                            "Build Engine · v${com.example.BuildConfig.VERSION_NAME}",
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                     Text(
                         if (buildServerUrl.isBlank()) {
-                            "Remote build server not configured. Run static validation & export a complete Gradle project ZIP for GitHub Actions, or connect an HTTPS backend-build-service instance below."
+                            "Run validation & export a complete Gradle ZIP for GitHub Actions, or connect an HTTPS build server below."
                         } else {
-                            "Remote build server configured. Select APK or AAB target to submit an isolated build job, or export the Gradle project ZIP."
+                            "Remote build server connected. Choose APK or AAB target to start a real build."
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     if (project != null) {
@@ -279,7 +281,8 @@ fun BuildCenterScreen(
             item {
                 Card(
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
@@ -318,7 +321,7 @@ fun BuildCenterScreen(
                         ) {
                             Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Upload App Icon Image (Photo Picker)")
+                            Text("Upload App Icon", maxLines = 1)
                         }
 
                         OutlinedTextField(

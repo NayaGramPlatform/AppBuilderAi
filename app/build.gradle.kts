@@ -19,15 +19,8 @@ android {
       ?: "com.aistudio.ngappbuilder.vqmtkz"
     minSdk = 24
     targetSdk = 37
-    versionCode = (project.findProperty("NOVA_VERSION_CODE") as? String)
-      ?.trim()
-      ?.toIntOrNull()
-      ?.takeIf { it > 0 }
-      ?: 4
-    versionName = (project.findProperty("NOVA_VERSION_NAME") as? String)
-      ?.trim()
-      ?.takeIf { it.isNotEmpty() }
-      ?: "1.0.3"
+    versionCode = 2
+    versionName = "5.4.11 NB"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -39,10 +32,8 @@ android {
       val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
       storeFile = file(keystorePath)
       storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "upload"
-      keyPassword = System.getenv("KEY_PASSWORD")?.takeIf { it.isNotBlank() }
-        ?: System.getenv("STORE_PASSWORD_2")?.takeIf { it.isNotBlank() }
-        ?: System.getenv("STORE_PASSWORD")
+      keyAlias = "upload"
+      keyPassword = System.getenv("KEY_PASSWORD")
     }
     create("debugConfig") {
       storeFile = file("${rootDir}/debug.keystore")
@@ -55,11 +46,7 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
-      isMinifyEnabled = true
-      isShrinkResources = true
-      ndk {
-        debugSymbolLevel = "FULL"
-      }
+      isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.

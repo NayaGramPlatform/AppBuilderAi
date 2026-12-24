@@ -76,8 +76,9 @@ import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
-import com.example.firebase.safeFirebaseAuth
+import com.google.firebase.Firebase
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.auth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -110,11 +111,7 @@ fun attemptAutoSignIn(
     onUnauthenticated: () -> Unit,
     scope: CoroutineScope
 ) {
-    val auth = safeFirebaseAuth(context) ?: run {
-        onUnauthenticated()
-        return
-    }
-    if (auth.currentUser != null) {
+    if (Firebase.auth.currentUser != null) {
         onAuthSuccess()
         return
     }
@@ -140,8 +137,7 @@ fun attemptAutoSignIn(
             val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                val auth = safeFirebaseAuth(context) ?: throw IllegalStateException("Google Sign-In is not configured for this build.")
-                auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
                 onAuthSuccess()
             } else {
                 onUnauthenticated()
@@ -182,8 +178,7 @@ fun onGoogleSignInClicked(
             val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                val auth = safeFirebaseAuth(context) ?: throw IllegalStateException("Google Sign-In is not configured for this build.")
-                auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
                 onAuthSuccess()
             } else {
                 onAuthError("Unexpected credential type returned.")
@@ -206,7 +201,6 @@ fun onGoogleSignInClicked(
 fun performSignOut(
     credentialManager: CredentialManager,
     scope: CoroutineScope,
-    context: Context? = null,
     onSignOutComplete: () -> Unit = {}
 ) {
     scope.launch {
@@ -216,12 +210,7 @@ fun performSignOut(
             } catch (e: Exception) {
                 Log.w("Auth", "Failed to clear credential state: ${e.message}")
             } finally {
-                try {
-                    if (context != null) {
-                        safeFirebaseAuth(context)?.signOut()
-                    }
-                } catch (_: Throwable) {
-                }
+                Firebase.auth.signOut()
                 onSignOutComplete()
             }
         }
@@ -296,13 +285,22 @@ fun AuthScreen(
                         .padding(18.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_ng_appbuilder_fg),
-                        contentDescription = "Nova Builder emblem",
+                    Box(
                         modifier = Modifier
-                            .size(52.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                    )
+                            .size(58.dp)
+                            .clip(CircleShape)
+                            .background(Color.White)
+                            .padding(2.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.nova_builder_logo),
+                            contentDescription = "Nova Builder official logo",
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(CircleShape)
+                        )
+                    }
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(
@@ -311,11 +309,25 @@ fun AuthScreen(
                             color = Color.White,
                             fontWeight = FontWeight.Bold
                         )
-                        Text(
-                            text = "Build Your Own Apps",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = CyanBright
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "Build Your Own Apps",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = CyanBright
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color.White.copy(alpha = 0.16f)
+                            ) {
+                                Text(
+                                    text = "v${com.example.BuildConfig.VERSION_NAME}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }

@@ -5,14 +5,17 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -287,7 +290,7 @@ fun EditorScreen(
                     )
                     ModeTabButton(
                         icon = Icons.Rounded.Folder,
-                        label = "Files (${localAssets.size})",
+                        label = "Files (${3 + localAssets.size})",
                         selected = workspaceMode == EditorWorkspaceMode.FILES,
                         accent = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier.weight(1f).testTag("mode_tab_files"),
@@ -360,11 +363,12 @@ fun EditorScreen(
                     }
                 }
 
-                // Pro Code Toolbar (Undo, Redo, Format, Search, Copy/Cut/Paste, Import, Blocks)
+                // Pro Code Toolbar (Undo, Redo, Format, Search, Copy/Cut/Paste, Import, Blocks, Toggles)
                 LazyRow(
-                    modifier = Modifier.fillMaxWidth().background(CodeGutterBgDark).padding(horizontal = 6.dp, vertical = 2.dp),
+                    modifier = Modifier.fillMaxWidth().background(CodeGutterBgDark),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     item {
                         ToolbarIconBtn(Icons.AutoMirrored.Rounded.Undo, "Undo", enabled = undoStack.canUndo) {
@@ -428,19 +432,17 @@ fun EditorScreen(
                         }
                     }
                     item {
-                        FilterChip(
+                        EditorTogglePill(
+                            label = "Auto-Close",
                             selected = autoCloseEnabled,
-                            onClick = { autoCloseEnabled = !autoCloseEnabled },
-                            label = { Text("Auto-Close", style = MaterialTheme.typography.labelSmall) },
-                            modifier = Modifier.padding(horizontal = 4.dp)
+                            onClick = { autoCloseEnabled = !autoCloseEnabled }
                         )
                     }
                     item {
-                        FilterChip(
+                        EditorTogglePill(
+                            label = "Auto-Save",
                             selected = autoSaveEnabled,
-                            onClick = { onToggleAutoSave(!autoSaveEnabled) },
-                            label = { Text("Auto-Save", style = MaterialTheme.typography.labelSmall) },
-                            modifier = Modifier.padding(horizontal = 4.dp)
+                            onClick = { onToggleAutoSave(!autoSaveEnabled) }
                         )
                     }
                 }
@@ -543,7 +545,11 @@ fun EditorScreen(
                             visualTransformation = visualTransformation,
                             textStyle = TextStyle(fontFamily = JetBrainsMonoFamily, fontSize = 13.sp, lineHeight = 20.sp, color = CodeTextPrimary),
                             cursorBrush = SolidColor(CyanBright),
-                            modifier = Modifier.fillMaxWidth().fillMaxHeight().testTag("code_editor_input")
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 340.dp, minHeight = 440.dp)
+                                .fillMaxWidth()
+                                .fillMaxHeight()
+                                .testTag("code_editor_input")
                         )
                     }
                 }
@@ -718,5 +724,39 @@ private fun ToolbarIconBtn(
             },
             modifier = Modifier.size(19.dp)
         )
+    }
+}
+
+@Composable
+private fun EditorTogglePill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = if (selected) EmeraldBright.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.07f),
+        border = BorderStroke(
+            1.dp,
+            if (selected) EmeraldBright.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.16f)
+        ),
+        modifier = Modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 12.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) EmeraldBright else Color.White.copy(alpha = 0.78f),
+                maxLines = 1,
+                softWrap = false
+            )
+        }
     }
 }

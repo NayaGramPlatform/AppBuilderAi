@@ -55,8 +55,8 @@ object TemplateCatalog {
 <body>
   <header class="app-bar">
     <div>
-      <p class="eyebrow">NG Commerce</p>
-      <h1>NayaShop</h1>
+      <p class="eyebrow">Nova Commerce</p>
+      <h1>NovaShop</h1>
     </div>
     <button class="cart-btn" id="cartToggle">Cart (<span id="cartCount">0</span>)</button>
   </header>
@@ -497,64 +497,164 @@ render();
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>My NG App</title>
+  <title>Nova Builder App</title>
 </head>
 <body>
-  <main class="shell">
-    <span class="chip">Nova Builder</span>
-    <h1>Hello, Android!</h1>
-    <p>Paste or edit HTML, CSS, and JavaScript to preview live.</p>
-    <button id="helloBtn">Tap Me</button>
-    <p id="output"></p>
+  <header class="app-bar">
+    <div class="brand">
+      <span class="dot"></span>
+      <strong>Nova App</strong>
+    </div>
+    <span class="ver">LIVE</span>
+  </header>
+
+  <main class="content">
+    <section class="hero">
+      <span class="chip">Nova Builder</span>
+      <h1>Hello, Android!</h1>
+      <p>Edit HTML, CSS &amp; JavaScript to build real mobile experiences with instant preview.</p>
+      <div class="actions">
+        <button class="btn-primary" id="helloBtn">Tap Me</button>
+        <button class="btn-ghost" id="resetBtn">Reset</button>
+      </div>
+      <div class="counter-pill" id="output">Ready to interact</div>
+    </section>
+
+    <section class="grid">
+      <div class="tile">
+        <span class="label">Status</span>
+        <strong class="ok">Ready</strong>
+      </div>
+      <div class="tile">
+        <span class="label">Taps</span>
+        <strong id="tapMetric">0</strong>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Next Steps</h2>
+      <ul>
+        <li>Customize colors in <code>styles.css</code></li>
+        <li>Add interactivity in <code>app.js</code></li>
+        <li>Export Gradle ZIP or build APK/AAB</li>
+      </ul>
+    </section>
   </main>
 </body>
 </html>
             """.trimIndent(),
             cssCode = """
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
 body {
-  margin: 0;
   min-height: 100vh;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(145deg, #0F287A, #1D4ED8 55%, #06B6D4);
-  font-family: system-ui, sans-serif;
+  background: linear-gradient(160deg, #06132E 0%, #0B256B 48%, #0062FF 100%);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
 }
-.shell {
-  width: min(92%, 400px);
+.app-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 18px;
+  background: rgba(6, 19, 46, 0.55);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+.brand { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.dot { width: 10px; height: 10px; border-radius: 999px; background: #10D088; box-shadow: 0 0 10px #10D088; }
+.ver { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; padding: 4px 9px; border-radius: 999px; background: rgba(0, 209, 255, 0.2); color: #79E5FF; }
+.content { flex: 1; padding: 18px 16px 24px; display: flex; flex-direction: column; gap: 14px; }
+.hero {
   background: rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 24px;
-  padding: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 22px;
+  padding: 22px 18px;
   text-align: center;
 }
 .chip {
   display: inline-block;
   background: #10B981;
-  color: #fff;
-  font-size: 12px;
+  color: #FFFFFF;
+  font-size: 11px;
   font-weight: 700;
-  padding: 4px 12px;
+  letter-spacing: 0.04em;
+  padding: 5px 12px;
   border-radius: 999px;
   margin-bottom: 12px;
 }
-button {
-  margin-top: 14px;
+.hero h1 { font-size: 26px; font-weight: 800; margin-bottom: 8px; }
+.hero p { font-size: 13.5px; line-height: 1.45; color: rgba(255, 255, 255, 0.85); }
+.actions { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
+.btn-primary {
   background: #FFFFFF;
-  color: #0F287A;
+  color: #0B256B;
   border: none;
   border-radius: 14px;
   padding: 12px 22px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 800;
 }
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 14px;
+  padding: 12px 16px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.counter-pill {
+  margin-top: 14px;
+  display: inline-block;
+  background: rgba(0, 209, 255, 0.18);
+  color: #E0F7FF;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tile {
+  background: rgba(6, 19, 46, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.label { font-size: 11px; color: rgba(255, 255, 255, 0.72); text-transform: uppercase; letter-spacing: 0.05em; }
+.tile strong { font-size: 20px; }
+.ok { color: #34E39A; }
+.card {
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 18px;
+  padding: 16px;
+}
+.card h2 { font-size: 15px; margin-bottom: 10px; }
+.card ul { list-style: none; display: grid; gap: 8px; font-size: 13px; color: rgba(255, 255, 255, 0.88); }
+.card code { background: rgba(0, 0, 0, 0.25); padding: 2px 6px; border-radius: 6px; font-size: 12px; }
             """.trimIndent(),
             jsCode = """
 let taps = 0;
+const outputEl = document.getElementById("output");
+const metricEl = document.getElementById("tapMetric");
+
 document.getElementById("helloBtn").addEventListener("click", () => {
   taps += 1;
-  document.getElementById("output").textContent = "Button tapped " + taps + " time(s)!";
+  metricEl.textContent = String(taps);
+  outputEl.textContent = "Button tapped " + taps + " time(s)!";
   console.log("Tap count:", taps);
+});
+
+document.getElementById("resetBtn").addEventListener("click", () => {
+  taps = 0;
+  metricEl.textContent = "0";
+  outputEl.textContent = "Counter reset";
+  console.log("Counter reset");
 });
             """.trimIndent()
         )

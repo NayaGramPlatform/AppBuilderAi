@@ -17,11 +17,34 @@ private const val DEBUG_STORE_PREFIX = "com.google.firebase.appcheck.debug.store
 private const val DEBUG_SECRET_KEY = "com.google.firebase.appcheck.debug.DEBUG_SECRET"
 private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 
+/**
+ * Safely checks whether the default FirebaseApp is initialized (or attempts to initialize it)
+ * without crashing when google-services.json doesn't yet include the active applicationId
+ * (for example during closed-testing builds under org.nayagram.novabuilder).
+ */
+fun isFirebaseInitialized(context: Context): Boolean {
+    return try {
+        if (FirebaseApp.getApps(context).isNotEmpty()) {
+            true
+        } else {
+            FirebaseApp.initializeApp(context) != null
+        }
+    } catch (e: Exception) {
+        Log.e(TAG, "FirebaseApp initialization unavailable for ${context.packageName}", e)
+        false
+    }
+}
+
 @SuppressLint("ApplySharedPref")
 fun configureAppCheck(context: Context, intent: Intent?) {
     try {
-        if (FirebaseApp.getApps(context).isEmpty()) {
-            FirebaseApp.initializeApp(context)
+        if (!isFirebaseInitialized(context)) {
+            Log.w(
+                TAG,
+                "Skipping App Check: Default FirebaseApp is not initialized for package '${context.packageName}'. " +
+                    "Ensure google-services.json includes this exact package name."
+            )
+            return
         }
 
         if (BuildConfig.DEBUG) {

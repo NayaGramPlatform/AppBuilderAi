@@ -1,6 +1,5 @@
 package com.example.data.build
 
-import android.util.Base64
 import com.example.data.model.BuildJobStatus
 import com.example.data.model.BuildType
 import kotlinx.coroutines.Dispatchers
@@ -11,6 +10,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.net.URI
+import java.util.Base64
 import java.util.concurrent.TimeUnit
 
 data class BuildServerHealth(
@@ -35,69 +35,72 @@ data class RemoteBuildSnapshot(
 )
 
 /**
- * Real HTTP client for the Nova Builder backend build service (/backend-build-service).
- * Never fakes APK/AAB builds when no server is configured or reachable.
+ * HTTPS-enforced HTTP client communicating with a self-hosted backend-build-service
+ * instance to submit isolated Android Gradle APK/AAB builds and poll real progress.
  */
 class RemoteBuildClient(
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS)
+        .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
-        .writeTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(45, TimeUnit.SECONDS)
         .build()
 ) {
+    private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
     fun validateServerUrl(rawUrl: String): Result<String> {
         val trimmed = rawUrl.trim().trimEnd('/')
-        if (trimmed.isBlank()) {
-            return Result.failure(IllegalArgumentException("Enter a build server HTTPS URL."))
+        if (trimmed.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Server URL cannot be empty."))
         }
-        return try {
+        return runCatching {
             val uri = URI(trimmed)
             val scheme = uri.scheme?.lowercase().orEmpty()
-            val host = uri.host?.lowercase().orEmpty()
-            val isLoopback = host == "127.0.0.1" || host == "localhost" || host == "10.0.2.2"
-            when {
-                host.isBlank() -> Result.failure(IllegalArgumentException("Invalid server URL."))
-                scheme == "https" -> Result.success(trimmed)
-                scheme == "http" && isLoopback -> Result.success(trimmed)
-                else -> Result.failure(
-                    IllegalArgumentException("Build server URL must use HTTPS (http:// is allowed only for loopback testing).")
-                )
+            val host = uri.host?.lowercase().orEmpty().trim('[', ']')
+            val isLoopback = host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "10.0.2.2"
+            if (host.isBlank()) {
+                throw IllegalArgumentException("Invalid server URL host.")
             }
-        } catch (_: Exception) {
-            Result.failure(IllegalArgumentException("Invalid server URL format."))
+            if (scheme != "https" && !(scheme == "http" && isLoopback)) {
+                throw IllegalArgumentException("Only HTTPS remote build server URLs are allowed (HTTP is permitted only for loopback hosts).")
+            }
+            trimmed
         }
     }
 
     suspend fun checkHealth(baseUrl: String, bearerToken: String?): Result<BuildServerHealth> =
         withContext(Dispatchers.IO) {
             val cleanUrl = validateServerUrl(baseUrl).getOrElse { return@withContext Result.failure(it) }
-            try {
-                val reqBuilder = Request.Builder().url("$cleanUrl/health").get()
+            runCatching {
+                val requestBuilder = Request.Builder()
+                    .url("$cleanUrl/health")
+                    .get()
                 if (!bearerToken.isNullOrBlank()) {
-                    reqBuilder.header("Authorization", "Bearer ${bearerToken.trim()}")
+                    requestBuilder.addHeader("Authorization", "Bearer ${bearerToken.trim()}")
                 }
-                httpClient.newCall(reqBuilder.build()).execute().use { resp ->
-                    val body = resp.body?.string().orEmpty()
-                    if (!resp.isSuccessful) {
-                        return@withContext Result.failure(
-                            Exception("Build server returned HTTP ${resp.code}.")
-                        )
+                httpClient.newCall(requestBuilder.build()).execute().use { response ->
+                    val bodyStr = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) {
+                        throw IllegalStateException("Health check failed (HTTP ${response.code}).")
                     }
-                    val obj = JSONObject(body)
-                    Result.success(
-                        BuildServerHealth(
-                            reachable = true,
-                            status = obj.optString("status", "ok"),
-                            androidSdkAvailable = obj.optBoolean("androidSdkAvailable", false),
-                            gradleAvailable = obj.optBoolean("gradleAvailable", false),
-                            queuedJobs = obj.optInt("queuedJobs", 0),
-                            message = obj.optString("message", "Server connected.")
-                        )
+                    val json = if (bodyStr.isNotBlank()) JSONObject(bodyStr) else JSONObject()
+                    val status = json.optString("status", "ok")
+                    val sdkOk = json.optBoolean("androidSdkAvailable", false)
+                    val gradleOk = json.optBoolean("gradleAvailable", false)
+                    val queued = json.optInt("queuedJobs", 0)
+                    val msg = json.optString(
+                        "message",
+                        if (sdkOk && gradleOk) "Build server is ready."
+                        else "Server reachable, but Android SDK or Gradle is missing."
+                    )
+                    BuildServerHealth(
+                        reachable = true,
+                        status = status,
+                        androidSdkAvailable = sdkOk,
+                        gradleAvailable = gradleOk,
+                        queuedJobs = queued,
+                        message = msg
                     )
                 }
-            } catch (e: Exception) {
-                Result.failure(Exception("Cannot reach build server: ${e.message}"))
             }
         }
 
@@ -110,33 +113,34 @@ class RemoteBuildClient(
         projectZipBytes: ByteArray
     ): Result<RemoteBuildSnapshot> = withContext(Dispatchers.IO) {
         val cleanUrl = validateServerUrl(baseUrl).getOrElse { return@withContext Result.failure(it) }
-        val target = if (buildType == BuildType.AAB_BUILD) "aab" else "apk"
-        try {
+        runCatching {
+            val target = when (buildType) {
+                BuildType.AAB_BUILD, BuildType.AAB_CONFIG -> "aab"
+                else -> "apk"
+            }
             val payload = JSONObject().apply {
                 put("projectName", projectName)
                 put("packageName", packageName)
                 put("target", target)
-                put("archiveBase64", Base64.encodeToString(projectZipBytes, Base64.NO_WRAP))
-            }.toString()
-
-            val reqBuilder = Request.Builder()
-                .url("$cleanUrl/v1/builds")
-                .post(payload.toRequestBody(JSON_MEDIA_TYPE))
+                put("archiveBase64", Base64.getEncoder().encodeToString(projectZipBytes))
+            }
+            val requestBuilder = Request.Builder()
+                .url("$cleanUrl/api/builds")
+                .post(payload.toString().toRequestBody(jsonMediaType))
             if (!bearerToken.isNullOrBlank()) {
-                reqBuilder.header("Authorization", "Bearer ${bearerToken.trim()}")
+                requestBuilder.addHeader("Authorization", "Bearer ${bearerToken.trim()}")
             }
-            httpClient.newCall(reqBuilder.build()).execute().use { resp ->
-                val body = resp.body?.string().orEmpty()
-                if (!resp.isSuccessful) {
-                    val errMsg = runCatching { JSONObject(body).optString("error") }
-                        .getOrNull().takeUnless { it.isNullOrBlank() }
-                        ?: "Build submission failed (HTTP ${resp.code})."
-                    return@withContext Result.failure(Exception(errMsg))
+            httpClient.newCall(requestBuilder.build()).execute().use { response ->
+                val bodyStr = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    val serverMsg = runCatching { JSONObject(bodyStr).optString("error") }.getOrNull()
+                    throw IllegalStateException(
+                        serverMsg?.takeIf { it.isNotBlank() }
+                            ?: "Build submission failed (HTTP ${response.code})."
+                    )
                 }
-                Result.success(parseSnapshot(cleanUrl, JSONObject(body)))
+                parseSnapshot(JSONObject(bodyStr))
             }
-        } catch (e: Exception) {
-            Result.failure(Exception("Failed to submit remote build: ${e.message}"))
         }
     }
 
@@ -146,20 +150,23 @@ class RemoteBuildClient(
         jobId: String
     ): Result<RemoteBuildSnapshot> = withContext(Dispatchers.IO) {
         val cleanUrl = validateServerUrl(baseUrl).getOrElse { return@withContext Result.failure(it) }
-        try {
-            val reqBuilder = Request.Builder().url("$cleanUrl/v1/builds/$jobId").get()
+        if (jobId.isBlank()) {
+            return@withContext Result.failure(IllegalArgumentException("Build job ID is blank."))
+        }
+        runCatching {
+            val requestBuilder = Request.Builder()
+                .url("$cleanUrl/api/builds/$jobId")
+                .get()
             if (!bearerToken.isNullOrBlank()) {
-                reqBuilder.header("Authorization", "Bearer ${bearerToken.trim()}")
+                requestBuilder.addHeader("Authorization", "Bearer ${bearerToken.trim()}")
             }
-            httpClient.newCall(reqBuilder.build()).execute().use { resp ->
-                val body = resp.body?.string().orEmpty()
-                if (!resp.isSuccessful) {
-                    return@withContext Result.failure(Exception("Status check failed (HTTP ${resp.code})."))
+            httpClient.newCall(requestBuilder.build()).execute().use { response ->
+                val bodyStr = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    throw IllegalStateException("Status check failed (HTTP ${response.code}).")
                 }
-                Result.success(parseSnapshot(cleanUrl, JSONObject(body)))
+                parseSnapshot(JSONObject(bodyStr))
             }
-        } catch (e: Exception) {
-            Result.failure(Exception("Failed to poll build status: ${e.message}"))
         }
     }
 
@@ -169,44 +176,39 @@ class RemoteBuildClient(
         jobId: String
     ): Result<RemoteBuildSnapshot> = withContext(Dispatchers.IO) {
         val cleanUrl = validateServerUrl(baseUrl).getOrElse { return@withContext Result.failure(it) }
-        try {
-            val reqBuilder = Request.Builder()
-                .url("$cleanUrl/v1/builds/$jobId/cancel")
-                .post("{}".toRequestBody(JSON_MEDIA_TYPE))
+        if (jobId.isBlank()) {
+            return@withContext Result.failure(IllegalArgumentException("Build job ID is blank."))
+        }
+        runCatching {
+            val requestBuilder = Request.Builder()
+                .url("$cleanUrl/api/builds/$jobId/cancel")
+                .post("{}".toRequestBody(jsonMediaType))
             if (!bearerToken.isNullOrBlank()) {
-                reqBuilder.header("Authorization", "Bearer ${bearerToken.trim()}")
+                requestBuilder.addHeader("Authorization", "Bearer ${bearerToken.trim()}")
             }
-            httpClient.newCall(reqBuilder.build()).execute().use { resp ->
-                val body = resp.body?.string().orEmpty()
-                if (!resp.isSuccessful) {
-                    return@withContext Result.failure(Exception("Cancel failed (HTTP ${resp.code})."))
+            httpClient.newCall(requestBuilder.build()).execute().use { response ->
+                val bodyStr = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    throw IllegalStateException("Cancel request failed (HTTP ${response.code}).")
                 }
-                Result.success(parseSnapshot(cleanUrl, JSONObject(body)))
+                parseSnapshot(JSONObject(bodyStr))
             }
-        } catch (e: Exception) {
-            Result.failure(Exception("Failed to cancel remote build: ${e.message}"))
         }
     }
 
-    private fun parseSnapshot(cleanUrl: String, obj: JSONObject): RemoteBuildSnapshot {
-        val id = obj.optString("id", obj.optString("jobId", ""))
-        val artifactUrl = obj.optString("artifactPath", "").takeIf { it.startsWith("/") }
-            ?.let { "$cleanUrl$it" }
-            ?: obj.optString("artifactDownloadUrl", "")
+    private fun parseSnapshot(json: JSONObject): RemoteBuildSnapshot {
+        val rawStatus = json.optString("status", "queued")
+        val artifact = json.optJSONObject("artifact")
         return RemoteBuildSnapshot(
-            jobId = id,
-            status = BuildJobStatus.fromRaw(obj.optString("status", "failed")),
-            progressPercent = obj.optInt("progress", 0).coerceIn(0, 100),
-            durationMs = obj.optLong("durationMs", 0L).coerceAtLeast(0L),
-            message = obj.optString("message", obj.optString("error", "")),
-            logTail = obj.optString("logTail", ""),
-            artifactName = obj.optString("artifactName", ""),
-            artifactSha256 = obj.optString("artifactSha256", ""),
-            artifactDownloadUrl = artifactUrl
+            jobId = json.optString("jobId", json.optString("id", "")),
+            status = BuildJobStatus.fromRaw(rawStatus),
+            progressPercent = json.optInt("progressPercent", json.optInt("progress", 0)).coerceIn(0, 100),
+            durationMs = json.optLong("durationMs", 0L).coerceAtLeast(0L),
+            message = json.optString("message", ""),
+            logTail = json.optString("logTail", ""),
+            artifactName = artifact?.optString("name", "").orEmpty().ifBlank { json.optString("artifactName", "") },
+            artifactSha256 = artifact?.optString("sha256", "").orEmpty().ifBlank { json.optString("artifactSha256", "") },
+            artifactDownloadUrl = artifact?.optString("downloadUrl", "").orEmpty().ifBlank { json.optString("artifactDownloadUrl", "") }
         )
-    }
-
-    companion object {
-        private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     }
 }

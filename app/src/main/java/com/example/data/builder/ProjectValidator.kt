@@ -266,16 +266,22 @@ object ProjectValidator {
      */
     fun buildPreviewHtml(project: AppProject): String {
         val rawHtml = project.htmlCode.trim().ifEmpty {
-            "<!DOCTYPE html><html><body><h2>Start editing index.html</h2></body></html>"
+            "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\" /><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" /><title>Preview</title></head><body><h2>Start editing index.html</h2></body></html>"
         }
-        val cssBlock = if (project.cssCode.isNotBlank()) {
-            "<style>\n${project.cssCode}\n</style>"
+        val viewportMeta = if (!rawHtml.contains("name=\"viewport\"", ignoreCase = true) && !rawHtml.contains("name='viewport'", ignoreCase = true)) {
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no\" />"
         } else ""
+        val baseReset = "<style>html, body { min-height: 100%; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }</style>"
+        val cssBlock = if (project.cssCode.isNotBlank()) {
+            "$viewportMeta\n$baseReset\n<style>\n${project.cssCode}\n</style>"
+        } else {
+            "$viewportMeta\n$baseReset"
+        }
         val jsBlock = if (project.jsEnabled && project.jsCode.isNotBlank()) {
             "<script>\ntry {\n${project.jsCode}\n} catch (err) { console.error(err.message || err); }\n</script>"
         } else ""
 
-        val withCss = replaceTagLiteral(rawHtml, "</head>", "$cssBlock\n</head>", "$cssBlock\n$rawHtml")
+        val withCss = replaceTagLiteral(rawHtml, "</head>", "$cssBlock\n</head>", "<!DOCTYPE html><html><head>$cssBlock</head><body>$rawHtml</body></html>")
         return replaceTagLiteral(withCss, "</body>", "$jsBlock\n</body>", "$withCss\n$jsBlock")
     }
 
