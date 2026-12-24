@@ -17,16 +17,63 @@ on:
           - both
           - apk
           - aab
+      release_tag:
+        description: "Optional GitHub Release tag (leave blank to auto-use versionName)"
+        required: false
+        default: ""
+        type: string
+  push:
+    tags:
+      - "v*"
+    branches:
+      - main
+      - master
+    paths:
+      - "app/build.gradle.kts"
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: release-nova-builder-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   signed-release:
     runs-on: ubuntu-latest
+    env:
+      APP_ID: ${{ inputs.application_id || 'org.nayagram.novabuilder' }}
+      BUILD_TARGET: ${{ inputs.build_target || 'both' }}
+      INPUT_RELEASE_TAG: ${{ inputs.release_tag || '' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Read app version and compute release tag
+        shell: bash
+        run: |
+          VERSION_NAME="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts | head -n 1)"
+          VERSION_CODE="$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' app/build.gradle.kts | head -n 1)"
+          if [ -z "$VERSION_NAME" ] || [ -z "$VERSION_CODE" ]; then
+            echo "::error::Could not parse versionName/versionCode from app/build.gradle.kts"
+            exit 1
+          fi
+          if [ -n "$INPUT_RELEASE_TAG" ]; then
+            RELEASE_TAG="$INPUT_RELEASE_TAG"
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            RELEASE_TAG="$GITHUB_REF_NAME"
+          else
+            SAFE_VERSION="$(printf '%s' "$VERSION_NAME" | tr ' ' '-' | tr -cd 'A-Za-z0-9._-')"
+            RELEASE_TAG="v${SAFE_VERSION}"
+          fi
+          RELEASE_TITLE="Nova Builder v${VERSION_NAME} (Play Store Signed)"
+          {
+            echo "VERSION_NAME=$VERSION_NAME"
+            echo "VERSION_CODE=$VERSION_CODE"
+            echo "RELEASE_TAG=$RELEASE_TAG"
+            echo "RELEASE_TITLE=$RELEASE_TITLE"
+          } >> "$GITHUB_ENV"
+          echo "Prepared release: $RELEASE_TITLE (tag: $RELEASE_TAG, versionCode: $VERSION_CODE, appId: $APP_ID)"
 
       - name: Verify required release signing secrets
         shell: bash
@@ -82,7 +129,7 @@ jobs:
             printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '\r\n ' | base64 -d > app/google-services.json
             echo "Injected google-services.json from secret."
           else
-            echo "::warning::GOOGLE_SERVICES_JSON_BASE64 secret not set; verify app/google-services.json matches ${{ inputs.application_id }}."
+            echo "::warning::GOOGLE_SERVICES_JSON_BASE64 secret not set; verify app/google-services.json matches $APP_ID."
           fi
 
       - name: Decode release keystore to runner temp storage
@@ -107,52 +154,119 @@ jobs:
       - name: Run unit tests before release build
         shell: bash
         run: |
-          "$GRADLE_CMD" :app:testDebugUnitTest -PNOVA_APPLICATION_ID="${{ inputs.application_id }}" --no-daemon --stacktrace
+          "$GRADLE_CMD" :app:testDebugUnitTest -PNOVA_APPLICATION_ID="$APP_ID" --no-daemon --stacktrace
 
       - name: Build Signed Release APK
-        if: inputs.build_target == 'both' || inputs.build_target == 'apk'
+        if: env.BUILD_TARGET == 'both' || env.BUILD_TARGET == 'apk'
         shell: bash
         env:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          "$GRADLE_CMD" :app:assembleRelease -PNOVA_APPLICATION_ID="${{ inputs.application_id }}" --no-daemon --stacktrace
+          "$GRADLE_CMD" :app:assembleRelease -PNOVA_APPLICATION_ID="$APP_ID" --no-daemon --stacktrace
 
       - name: Build Signed Release AAB (Google Play)
-        if: inputs.build_target == 'both' || inputs.build_target == 'aab'
+        if: env.BUILD_TARGET == 'both' || env.BUILD_TARGET == 'aab'
         shell: bash
         env:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          "$GRADLE_CMD" :app:bundleRelease -PNOVA_APPLICATION_ID="${{ inputs.application_id }}" --no-daemon --stacktrace
+          "$GRADLE_CMD" :app:bundleRelease -PNOVA_APPLICATION_ID="$APP_ID" --no-daemon --stacktrace
 
       - name: Verify release artifact integrity & signatures
         shell: bash
         run: |
           BUILD_TOOLS="$(ls -d "$ANDROID_SDK_ROOT/build-tools/"* | sort -V | tail -n 1)"
+          CHECKSUM_FILE="$RUNNER_TEMP/checksums.txt"
+          : > "$CHECKSUM_FILE"
           if compgen -G "app/build/outputs/apk/release/*.apk" > /dev/null; then
             APK_FILE="$(ls app/build/outputs/apk/release/*.apk | head -n 1)"
             "$BUILD_TOOLS/aapt2" dump badging "$APK_FILE" | head -n 12
             "$BUILD_TOOLS/apksigner" verify --verbose "$APK_FILE"
-            sha256sum "$APK_FILE"
+            sha256sum "$APK_FILE" | tee -a "$CHECKSUM_FILE"
           fi
           if compgen -G "app/build/outputs/bundle/release/*.aab" > /dev/null; then
             AAB_FILE="$(ls app/build/outputs/bundle/release/*.aab | head -n 1)"
             jarsigner -verify "$AAB_FILE"
-            sha256sum "$AAB_FILE"
+            sha256sum "$AAB_FILE" | tee -a "$CHECKSUM_FILE"
           fi
+
+      - name: Publish signed artifacts to GitHub Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ASSETS=()
+          if compgen -G "app/build/outputs/apk/release/*.apk" > /dev/null; then
+            for f in app/build/outputs/apk/release/*.apk; do ASSETS+=("$f"); done
+          fi
+          if compgen -G "app/build/outputs/bundle/release/*.aab" > /dev/null; then
+            for f in app/build/outputs/bundle/release/*.aab; do ASSETS+=("$f"); done
+          fi
+          if [ ${#ASSETS[@]} -eq 0 ]; then
+            echo "::error::No signed APK/AAB artifacts found to publish."
+            exit 1
+          fi
+
+          NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+          {
+            echo "## ${RELEASE_TITLE}"
+            echo ""
+            echo "- **Application ID:** \`${APP_ID}\`"
+            echo "- **Version Name:** \`${VERSION_NAME}\`"
+            echo "- **Version Code:** \`${VERSION_CODE}\`"
+            echo "- **Commit:** \`${GITHUB_SHA::7}\`"
+            echo ""
+            echo "### Highlights"
+            echo "- Official Nova Builder logo across launcher icon, app chrome, and AI assistant"
+            echo "- Animated launch splash screen with version badge"
+            echo "- Refined high-contrast light & dark UI/UX across Dashboard, Editor, Live Preview, Build Center, and AI Help"
+            echo "- Realistic phone-frame live preview and improved starter template"
+            echo "- Safe Firebase initialization guard and clearer AI Help setup notice"
+            echo "- Editor file counter, toggle controls, and Build Center button layout fixes"
+            echo ""
+            if [ -s "$RUNNER_TEMP/checksums.txt" ]; then
+              echo "### SHA-256 Checksums"
+              echo '```text'
+              cat "$RUNNER_TEMP/checksums.txt"
+              echo '```'
+            fi
+          } > "$NOTES_FILE"
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Updating existing release $RELEASE_TAG..."
+            gh release upload "$RELEASE_TAG" "${ASSETS[@]}" --clobber
+            gh release edit "$RELEASE_TAG" --title "$RELEASE_TITLE" --notes-file "$NOTES_FILE" --latest
+          else
+            echo "Creating new release $RELEASE_TAG..."
+            gh release create "$RELEASE_TAG" "${ASSETS[@]}" \
+              --target "$GITHUB_SHA" \
+              --title "$RELEASE_TITLE" \
+              --notes-file "$NOTES_FILE" \
+              --latest
+          fi
+
+          RELEASE_URL="$(gh release view "$RELEASE_TAG" --json url --jq .url)"
+          {
+            echo "### GitHub Release Published"
+            echo "- **Release:** [${RELEASE_TITLE}](${RELEASE_URL})"
+            echo "- **Tag:** \`${RELEASE_TAG}\`"
+            echo "- **Application ID:** \`${APP_ID}\`"
+            echo "- **Version Code:** \`${VERSION_CODE}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Always wipe temporary release keystore & secrets
         if: always()
         shell: bash
         run: |
-          rm -f "$RUNNER_TEMP/nova-release.jks"
+          rm -f "$RUNNER_TEMP/nova-release.jks" "$RUNNER_TEMP/checksums.txt" "$RUNNER_TEMP/release-notes.md"
 
       - name: Upload Signed Release APK
-        if: inputs.build_target == 'both' || inputs.build_target == 'apk'
+        if: env.BUILD_TARGET == 'both' || env.BUILD_TARGET == 'apk'
         uses: actions/upload-artifact@v4
         with:
           name: nova-builder-release-apk
@@ -160,7 +274,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload Signed Release AAB
-        if: inputs.build_target == 'both' || inputs.build_target == 'aab'
+        if: env.BUILD_TARGET == 'both' || env.BUILD_TARGET == 'aab'
         uses: actions/upload-artifact@v4
         with:
           name: nova-builder-release-aab
