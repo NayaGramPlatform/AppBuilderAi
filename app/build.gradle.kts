@@ -19,7 +19,7 @@ android {
       ?: "com.aistudio.ngappbuilder.vqmtkz"
     minSdk = 24
     targetSdk = 37
-    versionCode = 2
+    versionCode = 5
     versionName = "5.4.11 NB"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
