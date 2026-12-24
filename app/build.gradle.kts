@@ -19,7 +19,7 @@ android {
       ?: "com.aistudio.ngappbuilder.vqmtkz"
     minSdk = 24
     targetSdk = 37
-    versionCode = 6
+    versionCode = 7
     versionName = "5.4.12 NB"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -32,10 +32,8 @@ android {
       val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
       storeFile = file(keystorePath)
       storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "upload"
-      keyPassword = System.getenv("KEY_PASSWORD")?.takeIf { it.isNotBlank() }
-        ?: System.getenv("STORE_PASSWORD_2")?.takeIf { it.isNotBlank() }
-        ?: System.getenv("STORE_PASSWORD")
+      keyAlias = "upload"
+      keyPassword = System.getenv("KEY_PASSWORD")
     }
     create("debugConfig") {
       storeFile = file("${rootDir}/debug.keystore")
@@ -48,7 +46,11 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
+      ndk {
+        debugSymbolLevel = "FULL"
+      }
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.

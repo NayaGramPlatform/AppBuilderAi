@@ -150,6 +150,14 @@ jobs:
             echo "::error::Could not open release keystore or find KEY_ALIAS. Verify KEYSTORE_BASE64, STORE_PASSWORD, and KEY_ALIAS."
             exit 1
           fi
+          if [ "$KEY_ALIAS" != "upload" ] && ! keytool -list -keystore "$RUNNER_TEMP/nova-release.jks" -storepass:env STORE_PASSWORD -alias "upload" >/dev/null 2>&1; then
+            keytool -changealias \
+              -keystore "$RUNNER_TEMP/nova-release.jks" \
+              -storepass:env STORE_PASSWORD \
+              -alias "$KEY_ALIAS" \
+              -destalias "upload"
+            echo "Mapped temporary runner keystore alias to 'upload' (original key & certificate unchanged)."
+          fi
           echo "Keystore decoded and alias verified."
           echo "KEYSTORE_PATH=$RUNNER_TEMP/nova-release.jks" >> "$GITHUB_ENV"
 
@@ -207,8 +215,6 @@ jobs:
           if compgen -G "app/build/outputs/bundle/release/*.aab" > /dev/null; then
             AAB_FILE="$(ls app/build/outputs/bundle/release/*.aab | head -n 1)"
             jarsigner -verify "$AAB_FILE"
-            echo "=== Signed AAB Certificate Fingerprints ==="
-            keytool -printcert -jarfile "$AAB_FILE" | grep -E "Owner:|SHA1:|SHA256:" || true
           fi
 
       - name: Publish GitHub Release with signed APK & AAB
@@ -292,6 +298,14 @@ jobs:
           name: nova-builder-release-aab
           path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
+
+      - name: Upload R8 Deobfuscation Mapping (mapping.txt)
+        if: github.event_name != 'workflow_dispatch' || github.event.inputs.build_target == 'both' || github.event.inputs.build_target == 'aab'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-builder-r8-mapping
+          path: app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: warn
 
       - name: Always wipe temporary release keystore & secrets
         if: always()
