@@ -2,5 +2,5 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="ng_secure_local_prefs.xml" />
     <exclude domain="sharedpref" path="nova_signing_meta.xml" />
-    <exclude domain="no_backup" path="nova_signing" />
+    <!-- no_backup/nova_signing is in Context.getNoBackupFilesDir(), which Android always excludes from Auto Backup. -->
 </full-backup-content>
