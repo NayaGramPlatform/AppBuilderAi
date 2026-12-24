@@ -1,7 +1,7 @@
 package com.example.data.builder
 
-import com.example.data.build.RemoteBuildClient
-import com.example.data.build.RemoteBuildSnapshot
+import com.example.data.remote.RemoteBuildClient
+import com.example.data.remote.RemoteBuildSnapshot
 import com.example.data.model.ActiveBuildJob
 import com.example.data.model.AppProject
 import com.example.data.model.BuildJobStatus

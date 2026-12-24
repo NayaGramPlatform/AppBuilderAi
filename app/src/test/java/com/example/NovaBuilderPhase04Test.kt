@@ -1,7 +1,7 @@
 package com.example
 
-import com.example.data.build.RemoteBuildClient
-import com.example.data.build.RemoteBuildSnapshot
+import com.example.data.remote.RemoteBuildClient
+import com.example.data.remote.RemoteBuildSnapshot
 import com.example.data.builder.AndroidProjectExporter
 import com.example.data.builder.BuildEngine
 import com.example.data.builder.ProjectValidator

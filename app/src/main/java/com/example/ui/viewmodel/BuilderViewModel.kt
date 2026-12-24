@@ -7,8 +7,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ai.AiAssistantRepository
 import com.example.data.assets.LocalAssetManager
-import com.example.data.build.BuildServerHealth
-import com.example.data.build.RemoteBuildClient
+import com.example.data.remote.BuildServerHealth
+import com.example.data.remote.RemoteBuildClient
 import com.example.data.builder.AndroidProjectExporter
 import com.example.data.builder.BuildEngine
 import com.example.data.builder.ProjectValidator

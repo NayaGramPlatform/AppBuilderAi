@@ -54,7 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.data.build.BuildServerHealth
+import com.example.data.remote.BuildServerHealth
 import com.example.data.builder.BuildEngine
 import com.example.data.model.ActiveBuildJob
 import com.example.data.model.BuildJobStatus
