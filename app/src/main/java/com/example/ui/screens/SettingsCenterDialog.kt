@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
@@ -30,9 +31,11 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun SettingsCenterDialog(
     soundEnabled: Boolean,
+    hapticsEnabled: Boolean,
     isDarkTheme: Boolean,
     versionName: String,
     onSoundChange: (Boolean) -> Unit,
+    onHapticsChange: (Boolean) -> Unit,
     onThemeChange: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -74,6 +77,24 @@ internal fun SettingsCenterDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        Icon(Icons.Rounded.Vibration, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Haptic feedback", fontWeight = FontWeight.SemiBold)
+                            Text("Subtle vibration on navigation and controls", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = hapticsEnabled, onCheckedChange = onHapticsChange)
+                    }
+                }
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         Icon(if (isDarkTheme) Icons.Rounded.DarkMode else Icons.Rounded.LightMode, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Appearance", fontWeight = FontWeight.SemiBold)
@@ -101,7 +122,7 @@ internal fun SettingsCenterDialog(
                     }
                 }
                 Text(
-                    "App lock and biometric protection are not enabled yet. They will only be shown here after secure device-backed authentication is implemented and tested.",
+                    "App lock and biometric protection are not enabled yet. Haptic feedback is optional and can be disabled at any time.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
