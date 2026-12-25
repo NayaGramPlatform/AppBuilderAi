@@ -7,7 +7,10 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PATH="/opt/gradle/gradle-8.11.1/bin:/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/platform-tools:${PATH}"
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl ca-certificates unzip nodejs npm && \
+    curl ca-certificates gnupg unzip && \
+    curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && \
+    apt-get install -y --no-install-recommends nodejs && \
+    node --version && npm --version && \
     rm -rf /var/lib/apt/lists/*
 
 # Install Android command-line tools & API 35 SDK
