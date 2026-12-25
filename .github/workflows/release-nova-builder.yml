@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - master
+      - NBMaster
     tags:
       - "v*"
   workflow_dispatch:
