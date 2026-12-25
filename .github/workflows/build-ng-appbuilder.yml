@@ -26,6 +26,9 @@ jobs:
         working-directory: backend-build-service
         run: node --test test/queue.test.js
 
+      - name: Build backend Docker image
+        run: docker build --pull -f backend-build-service/Dockerfile -t nova-builder-backend:ci backend-build-service
+
       - name: Set up JDK 21
         uses: actions/setup-java@v5
         with:
