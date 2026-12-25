@@ -1,9 +1,12 @@
 package com.example.ui.auth
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.util.Log
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Security
@@ -40,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,6 +70,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
 import com.example.ui.theme.CyanBright
@@ -77,10 +83,12 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
 import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -104,24 +112,61 @@ private fun resolveDefaultWebClientId(context: Context): String? =
         null
     }
 
+private fun isExplicitUserCancellation(message: String?): Boolean {
+    if (message.isNullOrBlank()) return false
+    val lower = message.lowercase()
+    val hasConfigHint = lower.contains("28444") ||
+        lower.contains("developer console") ||
+        lower.contains("reauth") ||
+        lower.contains("not set up") ||
+        lower.contains("authorized") ||
+        lower.contains("sha") ||
+        lower.contains("network") ||
+        lower.contains("configuration")
+    if (hasConfigHint) return false
+    return lower.contains("activity is cancelled by the user") ||
+        lower.contains("canceled by user") ||
+        lower.contains("cancelled by user") ||
+        lower.contains("user cancelled") ||
+        lower.contains("user canceled")
+}
+
+private fun buildAuthErrorMessage(
+    context: Context,
+    clientId: String,
+    codeLabel: String,
+    detail: String?
+): String {
+    val cleanDetail = detail?.trim().takeUnless { it.isNullOrBlank() } ?: "No error detail returned by Google Play Services."
+    val shortClient = clientId.substringBefore('-').ifBlank { clientId.take(12) }
+    val tip = when {
+        cleanDetail.contains("28444") || cleanDetail.contains("developer console", ignoreCase = true) ->
+            "\nTip: Verify Play App Signing SHA-1 & Firebase Google Sign-In are enabled for ${context.packageName}."
+        cleanDetail.contains("network", ignoreCase = true) ->
+            "\nTip: Check internet connection and try again."
+        else -> ""
+    }
+    return "Google Sign-In failed ($codeLabel)\n$cleanDetail\n[pkg: ${context.packageName} | cid: $shortClient | v${com.example.BuildConfig.VERSION_NAME}]$tip"
+}
+
 fun attemptAutoSignIn(
     context: Context,
     credentialManager: CredentialManager,
     onAuthSuccess: () -> Unit,
     onUnauthenticated: () -> Unit,
     scope: CoroutineScope
-) {
+): Job? {
     if (Firebase.auth.currentUser != null) {
         onAuthSuccess()
-        return
+        return null
     }
     val activity = context.findActivity() ?: run {
         onUnauthenticated()
-        return
+        return null
     }
     val clientId = resolveDefaultWebClientId(context) ?: run {
         onUnauthenticated()
-        return
+        return null
     }
     val googleIdOption = GetGoogleIdOption.Builder()
         .setFilterByAuthorizedAccounts(true)
@@ -132,7 +177,7 @@ fun attemptAutoSignIn(
         .addCredentialOption(googleIdOption)
         .build()
 
-    scope.launch {
+    return scope.launch {
         try {
             val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
@@ -165,7 +210,7 @@ fun onGoogleSignInClicked(
         return
     }
     val clientId = resolveDefaultWebClientId(context) ?: run {
-        onAuthError("Google Sign-In configuration missing.")
+        onAuthError("Google Sign-In configuration missing (default_web_client_id not found in ${context.packageName}).")
         return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
@@ -181,19 +226,66 @@ fun onGoogleSignInClicked(
                 Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
                 onAuthSuccess()
             } else {
-                onAuthError("Unexpected credential type returned.")
+                onAuthError(
+                    buildAuthErrorMessage(
+                        context = context,
+                        clientId = clientId,
+                        codeLabel = "UnexpectedCredential",
+                        detail = "Returned credential type: ${cred.type}"
+                    )
+                )
             }
         } catch (e: GetCredentialCancellationException) {
-            Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-            onAuthCancelled()
+            val rawMessage = e.errorMessage?.toString() ?: e.message
+            Log.w("Auth", "Google Sign-In cancelled/rejected (${e.type}): $rawMessage", e)
+            if (isExplicitUserCancellation(rawMessage)) {
+                onAuthCancelled()
+            } else {
+                onAuthError(
+                    buildAuthErrorMessage(
+                        context = context,
+                        clientId = clientId,
+                        codeLabel = e.type,
+                        detail = rawMessage ?: "Cancelled by Google Play Services without message."
+                    )
+                )
+            }
         } catch (e: NoCredentialException) {
             Log.w("Auth", "No Google account available for Credential Manager: ${e.message}", e)
             onAuthError("No Google account found on this device. Please add a Google account and try again.")
+        } catch (e: GetCredentialException) {
+            val rawMessage = e.errorMessage?.toString() ?: e.message
+            Log.e("Auth", "Credential Manager error (${e.type}): $rawMessage", e)
+            onAuthError(
+                buildAuthErrorMessage(
+                    context = context,
+                    clientId = clientId,
+                    codeLabel = e.type,
+                    detail = rawMessage
+                )
+            )
+        } catch (e: FirebaseAuthException) {
+            Log.e("Auth", "FirebaseAuth error (${e.errorCode}): ${e.message}", e)
+            onAuthError(
+                buildAuthErrorMessage(
+                    context = context,
+                    clientId = clientId,
+                    codeLabel = "FirebaseAuth:${e.errorCode}",
+                    detail = e.localizedMessage ?: e.message
+                )
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "Sign in failed. Please try again.")
+            onAuthError(
+                buildAuthErrorMessage(
+                    context = context,
+                    clientId = clientId,
+                    codeLabel = e.javaClass.simpleName,
+                    detail = e.localizedMessage ?: e.message
+                )
+            )
         }
     }
 }
@@ -227,9 +319,10 @@ fun AuthScreen(
 
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var autoSignInJob by remember { mutableStateOf<Job?>(null) }
 
     LaunchedEffect(Unit) {
-        attemptAutoSignIn(
+        autoSignInJob = attemptAutoSignIn(
             context = context,
             credentialManager = credentialManager,
             onAuthSuccess = onAuthSuccess,
@@ -384,24 +477,51 @@ fun AuthScreen(
             Spacer(Modifier.height(22.dp))
 
             if (errorMessage != null) {
+                val shownError = errorMessage.orEmpty()
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF7F1D1D).copy(alpha = 0.9f)),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF7F1D1D).copy(alpha = 0.92f)),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 12.dp)
+                        .testTag("auth_error_card")
                 ) {
-                    Text(
-                        text = errorMessage.orEmpty(),
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(12.dp)
-                    )
+                    Column(modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
+                        Text(
+                            text = shownError,
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    clipboard?.setPrimaryClip(ClipData.newPlainText("Nova Builder Auth Error", shownError))
+                                    Toast.makeText(context, "Error copied", Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.testTag("copy_auth_error_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = "Copy error details",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Copy", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
                 }
             }
 
             Button(
                 onClick = {
+                    autoSignInJob?.cancel()
+                    autoSignInJob = null
                     errorMessage = null
                     isLoading = true
                     onGoogleSignInClicked(

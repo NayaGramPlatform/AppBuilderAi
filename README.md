@@ -6,7 +6,7 @@
 
 [![License: Proprietary - All Rights Reserved](https://img.shields.io/badge/License-All%20Rights%20Reserved-1D4ED8?style=for-the-badge)](LICENSE)
 [![Commercial & Ads: Owner Only](https://img.shields.io/badge/Play%20Store%20%26%20Ads-Owner%20Only-059669?style=for-the-badge)](TRADEMARK_AND_COPYRIGHT.md)
-[![Version](https://img.shields.io/badge/Version-5.4.18%20NB-0062FF?style=for-the-badge)](https://github.com/NayaGramPlatform/NovaBuilder)
+[![Version](https://img.shields.io/badge/Version-5.4.20%20NB-0062FF?style=for-the-badge)](https://github.com/NayaGramPlatform/NovaBuilder)
 
 **Build Your Own Apps** — A modular, extensible Android App Development Platform taking creators from HTML/CSS/JS ideas or visual blocks to real, buildable Android Gradle projects with live sandboxed preview, isolated remote build service architecture, secure signing vault, GitHub CI/CD integration, and an AI-powered Smart Error Assistant.
 
@@ -20,7 +20,7 @@ Nova Builder is a mobile-first Android app creation workspace by NayaGramPlatfor
 
 Read the [full project overview](ABOUT.md), review the [Privacy Policy](PRIVACY_POLICY.md), or visit the [GitHub repository](https://github.com/NayaGramPlatform/NovaBuilder).
 
-## Architecture Overview (Phase 04 & Release 05 — `v5.4.18 NB`)
+## Architecture Overview (Phase 04 & Release 05 — `v5.4.20 NB`)
 
 Official repository: `https://github.com/NayaGramPlatform/NovaBuilder`
 
@@ -78,12 +78,12 @@ See [`backend-build-service/.env.example`](backend-build-service/.env.example):
 
 ## Host App Versioning
 
-The Nova Builder host app uses `gradle.properties` as the single source of truth: `NOVA_VERSION_NAME=5.4.18 NB` and `NOVA_VERSION_CODE=13`. The Android app module and signed-release workflow read these values from that file. Generated apps keep their own per-project `versionName` and `versionCode` from App Configuration; they are intentionally independent of Nova Builder's host-app version.
+The Nova Builder host app uses `gradle.properties` as the single source of truth: `NOVA_VERSION_NAME=5.4.20 NB` and `NOVA_VERSION_CODE=15`. The Android app module and signed-release workflow read these values from that file. Generated apps keep their own per-project `versionName` and `versionCode` from App Configuration; they are intentionally independent of Nova Builder's host-app version.
 
 ## Important Note on Platform Package ID (`org.nayagram.novabuilder`)
 
 - **Generated user apps:** `ProjectValidator` reserves `org.nayagram.novabuilder` so user-built apps cannot collide with Nova Builder itself.
-- **Nova Builder host app (`v5.4.18 NB`, `versionCode = 13`):** Default preview builds keep the package ID bound to the provisioned Firebase project (`app/google-services.json`) so Google Sign-In and Firestore work out of the box. Production releases use `-PNOVA_APPLICATION_ID=org.nayagram.novabuilder` via `.github/workflows/release-nova-builder.yml` with your registered `GOOGLE_SERVICES_JSON_BASE64` and release keystore secrets.
+- **Nova Builder host app (`v5.4.20 NB`, `versionCode = 15`):** Default preview builds keep the package ID bound to the provisioned Firebase project (`app/google-services.json`) so Google Sign-In and Firestore work out of the box. Production releases use `-PNOVA_APPLICATION_ID=org.nayagram.novabuilder` via `.github/workflows/release-nova-builder.yml` with your registered `GOOGLE_SERVICES_JSON_BASE64` and release keystore secrets.
 
 ---
 

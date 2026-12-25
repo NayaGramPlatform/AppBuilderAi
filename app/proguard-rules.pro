@@ -26,6 +26,8 @@
 # Credential Manager & Google Identity Services (Google Sign-In)
 -keep class androidx.credentials.** { *; }
 -keep class com.google.android.libraries.identity.googleid.** { *; }
+-keep class com.google.android.gms.auth.** { *; }
+-keep class com.google.android.gms.common.api.** { *; }
 
 # Firebase & App Check runtime reflection safety
 -keep class com.google.firebase.** { *; }

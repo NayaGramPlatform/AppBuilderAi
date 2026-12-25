@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -28,17 +30,19 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ViewQuilt
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -47,6 +51,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,7 +60,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,9 +77,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.model.AppProject
@@ -85,7 +95,12 @@ import com.example.ui.theme.EmeraldBright
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.RoyalBlueDark
 import com.example.ui.theme.RoyalBlueDeep
-import com.example.ui.theme.RoyalBluePrimary
+
+private enum class ProjectFilter(val label: String) {
+    ALL("All"),
+    READY("Ready"),
+    DRAFT("Draft")
+}
 
 @Composable
 fun DashboardScreen(
@@ -99,196 +114,236 @@ fun DashboardScreen(
     onPreviewProject: (AppProject) -> Unit,
     onDuplicateProject: (AppProject) -> Unit,
     onDeleteProject: (AppProject) -> Unit,
-    onUseTemplate: (AppTemplate) -> Unit
+    onUseTemplate: (AppTemplate) -> Unit,
+    userDisplayName: String? = null,
+    userEmail: String? = null,
+    userPhotoUrl: String? = null
 ) {
     val projects = (projectsState as? UiState.Success)?.data.orEmpty()
-    val readyCount = projects.count { it.status == "validated" || it.status == "exported" }
+    val readyCount = remember(projects) {
+        projects.count { it.status == "validated" || it.status == "exported" }
+    }
+    var selectedFilter by remember { mutableStateOf(ProjectFilter.ALL) }
     var projectQuery by remember { mutableStateOf("") }
-    val filteredProjects = remember(projects, projectQuery) {
-        val query = projectQuery.trim()
-        if (query.isBlank()) projects
-        else projects.filter {
-            it.name.contains(query, ignoreCase = true) ||
-                it.packageName.contains(query, ignoreCase = true)
+    var projectPendingDelete by remember { mutableStateOf<AppProject?>(null) }
+
+    val filteredProjects by remember(projects, selectedFilter, projectQuery) {
+        derivedStateOf {
+            val byStatus = when (selectedFilter) {
+                ProjectFilter.ALL -> projects
+                ProjectFilter.READY -> projects.filter { it.status == "validated" || it.status == "exported" }
+                ProjectFilter.DRAFT -> projects.filter { it.status != "validated" && it.status != "exported" }
+            }
+            val query = projectQuery.trim()
+            if (query.isBlank()) byStatus
+            else byStatus.filter {
+                it.name.contains(query, ignoreCase = true) ||
+                    it.packageName.contains(query, ignoreCase = true)
+            }
         }
     }
 
-    LazyColumn(
+    val activeProject = remember(projects, activeProjectId) {
+        projects.firstOrNull { it.id == activeProjectId }
+    }
+
+    val firstName = remember(userDisplayName, userEmail) {
+        val raw = userDisplayName?.trim().takeUnless { it.isNullOrBlank() }
+            ?: userEmail?.substringBefore('@')?.takeIf { it.isNotBlank() }
+        raw?.substringBefore(' ')?.replaceFirstChar { it.uppercase() }
+    }
+
+    val secondaryAccent = MaterialTheme.colorScheme.secondary
+    val tertiaryAccent = MaterialTheme.colorScheme.tertiary
+
+    Box(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        contentAlignment = Alignment.TopCenter
     ) {
-        item {
-            Column(
-                modifier = Modifier.padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    "YOUR WORKSPACE",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.4.sp
-                )
-                Text(
-                    "Let’s build something great.",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "Your projects, tools and templates — all in one place.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        item {
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                Color(0xFF123A9B),
-                                Color(0xFF1769E8),
-                                Color(0xFF08A9C7)
-                            )
-                        )
-                    )
-                    .border(
-                        1.dp,
-                        Brush.linearGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.42f),
-                                EmeraldBright.copy(alpha = 0.55f)
-                            )
-                        ),
-                        RoundedCornerShape(26.dp)
-                    )
-            ) {
-                Column(
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 840.dp),
+            contentPadding = PaddingValues(top = 14.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // High-Craft Hero Studio Card with Official Logo & Welcome Account Row
+            item {
+                Box(
                     modifier = Modifier
+                        .padding(horizontal = 16.dp)
                         .fillMaxWidth()
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    Color(0xFF06132E),
+                                    Color(0xFF0B2A7A),
+                                    Color(0xFF005EEB)
+                                )
+                            )
+                        )
+                        .border(
+                            1.dp,
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    CyanBright.copy(alpha = 0.45f),
+                                    EmeraldBright.copy(alpha = 0.35f)
+                                )
+                            ),
+                            RoundedCornerShape(24.dp)
+                        )
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(Color.White),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.nova_builder_logo),
-                                contentDescription = "Nova Builder logo",
-                                modifier = Modifier.size(42.dp).clip(CircleShape)
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(46.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White)
+                                        .padding(2.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.nova_builder_logo),
+                                        contentDescription = "Nova Builder emblem",
+                                        modifier = Modifier
+                                            .size(42.dp)
+                                            .clip(CircleShape)
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (firstName != null) "Welcome, $firstName" else "Studio Workspace",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = userEmail?.takeIf { it.isNotBlank() } ?: "HTML · CSS · JS · Android",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = CyanBright,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            Spacer(Modifier.width(8.dp))
+
+                            if (!userPhotoUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = userPhotoUrl,
+                                    contentDescription = "Signed-in account avatar",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .border(1.5.dp, CyanBright.copy(alpha = 0.7f), CircleShape)
+                                )
+                            } else {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = EmeraldBright.copy(alpha = 0.18f),
+                                    border = BorderStroke(1.dp, EmeraldBright.copy(alpha = 0.45f))
+                                ) {
+                                    Text(
+                                        text = "v${BuildConfig.VERSION_NAME}",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = JetBrainsMonoFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 10.sp
+                                        ),
+                                        color = EmeraldBright,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
+
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                "NOVA BUILDER",
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 1.1.sp
-                            )
-                            Text(
-                                "Android App Studio",
-                                color = Color.White.copy(alpha = 0.82f),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = Color.White.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f))
-                        ) {
-                            Text(
-                                "v${BuildConfig.VERSION_NAME}",
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = JetBrainsMonoFamily,
+                                text = "Build Your Own Apps",
+                                style = MaterialTheme.typography.headlineMedium.copy(
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 10.sp
+                                    letterSpacing = (-0.4).sp
                                 ),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                color = Color.White
+                            )
+                            Text(
+                                text = "Code or design visually, preview on a realistic phone frame, and export Play-ready Android projects.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.85f),
+                                lineHeight = 18.sp
                             )
                         }
-                    }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(
-                            "From idea to Android app.",
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.5).sp
-                        )
-                        Text(
-                            "Write code, design visually, preview your work and prepare Android projects for release.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.88f),
-                            lineHeight = 19.sp
-                        )
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = onCreateNew,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White,
-                                contentColor = RoyalBlueDark
-                            ),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f).height(48.dp)
-                                .testTag("hero_new_app_button")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("New project", fontWeight = FontWeight.Bold, maxLines = 1)
-                        }
-                        FilledTonalButton(
-                            onClick = onOpenTemplates,
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = Color.White.copy(alpha = 0.16f),
-                                contentColor = Color.White
-                            ),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f).height(48.dp)
-                                .testTag("hero_templates_button")
-                        ) {
-                            Icon(Icons.Rounded.ViewQuilt, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Explore templates", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Button(
+                                onClick = onCreateNew,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color.White,
+                                    contentColor = RoyalBlueDark
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("hero_new_app_button")
+                            ) {
+                                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("New App", fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                            FilledTonalButton(
+                                onClick = onOpenTemplates,
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = Color.White.copy(alpha = 0.14f),
+                                    contentColor = Color.White
+                                ),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("hero_templates_button")
+                            ) {
+                                Icon(Icons.Rounded.ViewQuilt, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Templates", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            }
                         }
                     }
                 }
             }
-        }
 
-        item {
-            Column(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    "Workspace overview",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Sharp Bordered KPI Metrics (theme-safe high contrast in light & dark mode)
+            item {
+                Row(
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     MetricTile(
                         icon = Icons.Rounded.Apps,
                         label = "Projects",
@@ -300,301 +355,527 @@ fun DashboardScreen(
                         icon = Icons.Rounded.CheckCircle,
                         label = "Ready",
                         value = readyCount.toString(),
-                        accent = EmeraldBright,
+                        accent = tertiaryAccent,
                         modifier = Modifier.weight(1f)
                     )
                     MetricTile(
                         icon = Icons.Rounded.ViewQuilt,
                         label = "Templates",
                         value = TemplateCatalog.templates.size.toString(),
-                        accent = CyanBright,
+                        accent = secondaryAccent,
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
-        }
 
-        item {
-            Column(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    "Quick access",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QuickActionChip(
-                        icon = Icons.Rounded.Code,
-                        label = "GitHub",
-                        accent = MaterialTheme.colorScheme.primary,
-                        onClick = onOpenGitHub
-                    )
-                    QuickActionChip(
-                        icon = Icons.Rounded.Layers,
-                        label = "Roadmap",
-                        accent = CyanBright,
-                        onClick = onOpenRoadmap
-                    )
-                    QuickActionChip(
-                        icon = Icons.Rounded.ViewQuilt,
-                        label = "UI Blocks",
-                        accent = EmeraldBright,
-                        onClick = onOpenTemplates
-                    )
-                }
-            }
-        }
-
-        item {
-            Column(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            "Your projects",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            "${projects.size} saved project(s)",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+            // Resume Active Project Callout (when one is selected)
+            if (activeProject != null && projects.size > 1) {
+                item {
                     Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable { onOpenProject(activeProject) }
+                            .testTag("resume_active_project_card")
                     ) {
-                        Text(
-                            "MY WORK",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = projectQuery,
-                    onValueChange = { projectQuery = it },
-                    modifier = Modifier.fillMaxWidth().testTag("dashboard_project_search"),
-                    singleLine = true,
-                    placeholder = { Text("Search by app name or package ID") },
-                    leadingIcon = {
-                        Icon(Icons.Rounded.Search, contentDescription = "Search projects")
-                    },
-                    trailingIcon = {
-                        if (projectQuery.isNotEmpty()) {
-                            IconButton(onClick = { projectQuery = "" }) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Clear search")
-                            }
-                        }
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                    )
-                )
-            }
-        }
-
-        when (projectsState) {
-            is UiState.Loading -> item {
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
-            }
-            is UiState.Error -> item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            "Could not load projects",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                        Text(
-                            projectsState.message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                    }
-                }
-            }
-            is UiState.Success -> {
-                if (projects.isEmpty()) {
-                    item {
-                        Card(
-                            shape = RoundedCornerShape(22.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(parseHexColor(activeProject.themeColorHex)),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(
-                                    modifier = Modifier.size(64.dp).clip(RoundedCornerShape(20.dp))
-                                        .background(MaterialTheme.colorScheme.primaryContainer),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.Code,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(30.dp)
-                                    )
-                                }
                                 Text(
-                                    "Your next app starts here",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    text = activeProject.iconLabel.ifBlank { "NB" },
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Continue Working",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    "Create a blank project or choose a ready-made template to get started.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Button(onClick = onCreateNew, modifier = Modifier.height(46.dp)) {
-                                        Text("Create project")
-                                    }
-                                    FilledTonalButton(onClick = onOpenTemplates, modifier = Modifier.height(46.dp)) {
-                                        Text("Browse templates")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else if (filteredProjects.isEmpty()) {
-                    item {
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(20.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(Icons.Rounded.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Text("No matching projects", fontWeight = FontWeight.Bold)
-                                Text(
-                                    "Try another app name or package ID.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = activeProject.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                        }
-                    }
-                } else {
-                    items(filteredProjects, key = { it.id }) { project ->
-                        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                            ProjectCard(
-                                project = project,
-                                isActive = project.id == activeProjectId,
-                                onEdit = { onOpenProject(project) },
-                                onPreview = { onPreviewProject(project) },
-                                onDuplicate = { onDuplicateProject(project) },
-                                onDelete = { onDeleteProject(project) }
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = "Resume project",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
                 }
             }
-        }
 
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            // Clean Quick Actions Strip with theme-safe accents
+            item {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    item {
+                        QuickActionChip(
+                            icon = Icons.Rounded.RocketLaunch,
+                            label = "GitHub Sync",
+                            accent = MaterialTheme.colorScheme.primary,
+                            onClick = onOpenGitHub
+                        )
+                    }
+                    item {
+                        QuickActionChip(
+                            icon = Icons.Rounded.Layers,
+                            label = "Roadmap",
+                            accent = secondaryAccent,
+                            onClick = onOpenRoadmap
+                        )
+                    }
+                    item {
+                        QuickActionChip(
+                            icon = Icons.Rounded.ViewQuilt,
+                            label = "UI Blocks",
+                            accent = tertiaryAccent,
+                            onClick = onOpenTemplates
+                        )
+                    }
+                }
+            }
+
+            // Projects Section Header + Optional Filter Chips
+            item {
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            "Start with a template",
+                            text = "Your Projects",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground
                         )
-                        Text(
-                            "Choose a foundation and make it yours.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Text(
+                                text = "${projects.size} saved",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    if (projects.size > 1) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ProjectFilter.entries.forEach { filter ->
+                                val selected = selectedFilter == filter
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { selectedFilter = filter },
+                                    label = {
+                                        Text(
+                                            text = filter.label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    ),
+                                    modifier = Modifier.testTag("project_filter_${filter.name.lowercase()}")
+                                )
+                            }
+                        }
+                    }
+
+                    if (projects.isNotEmpty()) {
+                        OutlinedTextField(
+                            value = projectQuery,
+                            onValueChange = { projectQuery = it },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("dashboard_project_search"),
+                            singleLine = true,
+                            placeholder = { Text("Search by app name or package ID") },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.Search, contentDescription = "Search projects")
+                            },
+                            trailingIcon = {
+                                if (projectQuery.isNotEmpty()) {
+                                    IconButton(onClick = { projectQuery = "" }) {
+                                        Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                                    }
+                                }
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                            )
                         )
                     }
-                    Text(
-                        "View all",
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenTemplates).padding(6.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
-                    )
                 }
+            }
+
+            when (projectsState) {
+                is UiState.Loading -> {
+                    item {
+                        Card(
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp)
+                                .fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(22.dp),
+                                    strokeWidth = 2.5.dp
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = "Syncing your workspace...",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
+                is UiState.Error -> {
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp)
+                                .fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(16.dp),
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        "Could not load projects",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                    Text(
+                                        projectsState.message,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                is UiState.Success -> {
+                    if (projects.isEmpty()) {
+                        item {
+                            Card(
+                                shape = RoundedCornerShape(22.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier
+                                    .padding(horizontal = 16.dp)
+                                    .fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(64.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primaryContainer),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Code,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(30.dp)
+                                        )
+                                    }
+                                    Spacer(Modifier.height(12.dp))
+                                    Text(
+                                        "Start Your First Android App",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        "Create a blank HTML/CSS/JS project or launch a ready-made template.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(Modifier.height(16.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Button(
+                                            onClick = onCreateNew,
+                                            modifier = Modifier
+                                                .height(48.dp)
+                                                .testTag("empty_create_app_button")
+                                        ) {
+                                            Text("Create App")
+                                        }
+                                        FilledTonalButton(
+                                            onClick = onOpenTemplates,
+                                            modifier = Modifier
+                                                .height(48.dp)
+                                                .testTag("empty_templates_button")
+                                        ) {
+                                            Text("Templates")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else if (filteredProjects.isEmpty()) {
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier
+                                    .padding(horizontal = 16.dp)
+                                    .fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = if (projectQuery.isNotBlank()) "No projects match "$projectQuery"." else "No ${selectedFilter.label.lowercase()} projects yet.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(onClick = {
+                                        selectedFilter = ProjectFilter.ALL
+                                        projectQuery = ""
+                                    }) {
+                                        Text("Reset")
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        items(filteredProjects, key = { it.id }) { project ->
+                            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                ProjectCard(
+                                    project = project,
+                                    isActive = project.id == activeProjectId,
+                                    onEdit = { onOpenProject(project) },
+                                    onPreview = { onPreviewProject(project) },
+                                    onDuplicate = { onDuplicateProject(project) },
+                                    onDelete = { projectPendingDelete = project }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Featured Templates Section
+            item {
+                Spacer(Modifier.height(2.dp))
+                Row(
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Featured Templates",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    TextButton(
+                        onClick = onOpenTemplates,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("view_all_templates_button")
+                    ) {
+                        Text(
+                            "View All",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = "View all templates",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(TemplateCatalog.templates.take(4), key = { it.id }) { template ->
-                        TemplatePreviewCard(template = template, onUse = { onUseTemplate(template) })
+                    items(TemplateCatalog.templates.take(4), key = { it.id }) { tpl ->
+                        TemplatePreviewCard(template = tpl, onUse = { onUseTemplate(tpl) })
                     }
                 }
             }
-        }
 
-        item {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp)).clickable(onClick = onOpenRoadmap)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            // Compact Footer Roadmap Strip
+            item {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable(onClick = onOpenRoadmap)
+                        .testTag("roadmap_banner_card")
                 ) {
-                    Box(
-                        modifier = Modifier.size(40.dp).clip(RoundedCornerShape(13.dp))
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Platform roadmap", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            "Explore what’s available and what’s coming next.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "Platform Roadmap",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "HTML/CSS/JS live · Flutter & React Native planned",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
-                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
+    }
+
+    val pending = projectPendingDelete
+    if (pending != null) {
+        AlertDialog(
+            onDismissRequest = { projectPendingDelete = null },
+            icon = {
+                Icon(
+                    Icons.Rounded.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text("Delete project?") },
+            text = {
+                Text("\"${pending.name}\" will be permanently removed from your workspace.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        projectPendingDelete = null
+                        onDeleteProject(pending)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    modifier = Modifier.testTag("confirm_delete_project_button")
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { projectPendingDelete = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 
@@ -617,7 +898,7 @@ private fun MetricTile(
                 modifier = Modifier
                     .size(30.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(accent.copy(alpha = 0.13f)),
+                    .background(accent.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(17.dp))
@@ -627,12 +908,16 @@ private fun MetricTile(
                 text = value,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -680,8 +965,9 @@ private fun ProjectCard(
     onDelete: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    val readyColor = MaterialTheme.colorScheme.tertiary
     val statusColor = when (project.status) {
-        "validated", "exported" -> EmeraldBright
+        "validated", "exported" -> readyColor
         else -> MaterialTheme.colorScheme.primary
     }
     val frameworkLabel = ProjectFramework.fromRaw(project.framework).label
@@ -722,20 +1008,24 @@ private fun ProjectCard(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         Text(
                             text = project.name,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         if (isActive) {
                             Box(
                                 modifier = Modifier
                                     .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(EmeraldBright)
+                                    .background(readyColor)
                             )
                         }
                     }
@@ -748,7 +1038,10 @@ private fun ProjectCard(
                     )
                 }
                 Box {
-                    IconButton(onClick = { menuOpen = true }) {
+                    IconButton(
+                        onClick = { menuOpen = true },
+                        modifier = Modifier.testTag("project_menu_${project.id}")
+                    ) {
                         Icon(
                             Icons.Rounded.MoreVert,
                             contentDescription = "Project options",
@@ -783,12 +1076,13 @@ private fun ProjectCard(
             Spacer(Modifier.height(12.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
                 ) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -799,30 +1093,34 @@ private fun ProjectCard(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = statusColor,
+                            maxLines = 1,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
                     Text(
                         text = "$frameworkLabel · v${project.versionName}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = EmeraldBright.copy(alpha = 0.14f),
+                        color = readyColor.copy(alpha = 0.14f),
                         modifier = Modifier
                             .size(48.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .clickable(onClick = onPreview)
+                            .testTag("project_preview_${project.id}")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.Rounded.PlayArrow,
                                 contentDescription = "Preview ${project.name}",
-                                tint = EmeraldBright,
+                                tint = readyColor,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -834,6 +1132,7 @@ private fun ProjectCard(
                             .size(48.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .clickable(onClick = onEdit)
+                            .testTag("project_edit_${project.id}")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -862,6 +1161,7 @@ private fun TemplatePreviewCard(
         modifier = Modifier
             .width(204.dp)
             .clickable(onClick = onUse)
+            .testTag("template_card_${template.id}")
     ) {
         Column {
             if (template.thumbnailRes != null) {

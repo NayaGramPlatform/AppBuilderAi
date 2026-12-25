@@ -166,11 +166,26 @@ private fun AppRoot() {
     }
 
     val user = currentUser
-    if (user == null) {
-        AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
-    } else {
-        key(user.uid) {
-            NGStudioShell(currentUserId = user.uid)
+    AnimatedContent(
+        targetState = user?.uid,
+        transitionSpec = {
+            fadeIn(animationSpec = tween(260)) togetherWith
+                fadeOut(animationSpec = tween(180))
+        },
+        label = "auth_transition"
+    ) { uid ->
+        if (uid == null) {
+            AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
+        } else {
+            val activeUser = currentUser
+            key(uid) {
+                NGStudioShell(
+                    currentUserId = uid,
+                    userDisplayName = activeUser?.displayName,
+                    userEmail = activeUser?.email,
+                    userPhotoUrl = activeUser?.photoUrl?.toString()
+                )
+            }
         }
     }
 }
@@ -239,7 +254,12 @@ private fun FirebaseConfigRequiredScreen() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NGStudioShell(currentUserId: String) {
+private fun NGStudioShell(
+    currentUserId: String,
+    userDisplayName: String? = null,
+    userEmail: String? = null,
+    userPhotoUrl: String? = null
+) {
     val context = LocalContext.current
     val fragmentActivity = remember(context) {
         generateSequence(context) { (it as? ContextWrapper)?.baseContext }
@@ -679,7 +699,10 @@ private fun NGStudioShell(currentUserId: String) {
                                     },
                                     onDuplicateProject = { viewModel.duplicateProject(it) },
                                     onDeleteProject = { viewModel.deleteProject(it) },
-                                    onUseTemplate = { viewModel.createFromTemplate(it, openAfter = true) }
+                                    onUseTemplate = { viewModel.createFromTemplate(it, openAfter = true) },
+                                    userDisplayName = userDisplayName,
+                                    userEmail = userEmail,
+                                    userPhotoUrl = userPhotoUrl
                                 )
 
                                 StudioDestination.EDITOR -> EditorScreen(
