@@ -1,6 +1,7 @@
 package com.example
 
 import android.os.Bundle
+import com.example.ui.sound.SoundEffects
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -44,6 +45,8 @@ import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -232,6 +235,12 @@ private fun FirebaseConfigRequiredScreen() {
 @Composable
 private fun NGStudioShell(currentUserId: String) {
     val context = LocalContext.current
+    val soundPreferences = remember(context) {
+        context.getSharedPreferences("nova_builder_preferences", android.content.Context.MODE_PRIVATE)
+    }
+    var soundEnabled by remember(context) {
+        mutableStateOf(soundPreferences.getBoolean("sound_effects_enabled", true))
+    }
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
@@ -396,6 +405,20 @@ private fun NGStudioShell(currentUserId: String) {
                             },
                             actions = {
                                 IconButton(
+                                    onClick = {
+                                        soundEnabled = !soundEnabled
+                                        soundPreferences.edit().putBoolean("sound_effects_enabled", soundEnabled).apply()
+                                        if (soundEnabled) SoundEffects.success(context)
+                                    },
+                                    modifier = Modifier.testTag("sound_effects_toggle")
+                                ) {
+                                    Icon(
+                                        if (soundEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                                        contentDescription = if (soundEnabled) "Mute sound effects" else "Enable sound effects",
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                IconButton(
                                     onClick = { viewModel.toggleDarkTheme(isDark) },
                                     modifier = Modifier.testTag("theme_toggle_button")
                                 ) {
@@ -443,7 +466,7 @@ private fun NGStudioShell(currentUserId: String) {
                                     val selected = currentTab == item.destination
                                     NavigationBarItem(
                                         selected = selected,
-                                        onClick = { viewModel.selectTab(item.destination) },
+                                        onClick = { if (soundEnabled) SoundEffects.click(context); viewModel.selectTab(item.destination) },
                                         colors = NavigationBarItemDefaults.colors(
                                             selectedIconColor = MaterialTheme.colorScheme.primary,
                                             selectedTextColor = MaterialTheme.colorScheme.primary,
