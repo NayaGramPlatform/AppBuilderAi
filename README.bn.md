@@ -6,7 +6,7 @@
 
 [![License: Proprietary - All Rights Reserved](https://img.shields.io/badge/License-All%20Rights%20Reserved-1D4ED8?style=for-the-badge)](LICENSE)
 [![Commercial & Ads: Owner Only](https://img.shields.io/badge/Play%20Store%20%26%20Ads-Owner%20Only-059669?style=for-the-badge)](TRADEMARK_AND_COPYRIGHT.md)
-[![Version](https://img.shields.io/badge/Version-5.4.15%20NB-0062FF?style=for-the-badge)](https://github.com/NayaGramPlatform/NovaBuilder)
+[![Version](https://img.shields.io/badge/Version-5.4.17%20NB-0062FF?style=for-the-badge)](https://github.com/NayaGramPlatform/NovaBuilder)
 
 **Build Your Own Apps** — একটি আধুনিক, নিরাপদ ও মডিউলার Android App Development Platform। এখানে HTML, CSS, JavaScript অথবা Visual Builder ব্যবহার করে Android অ্যাপ ডিজাইন, লাইভ প্রিভিউ, প্রোজেক্ট ম্যানেজমেন্ট, GitHub CI/CD এবং AI কোডিং সহায়তা পাওয়া যায়।
 
@@ -27,7 +27,7 @@ Nova Builder হলো NayaGramPlatform-এর একটি mobile-first Android
 - **অফিশিয়াল GitHub রিপোজিটরি:** `https://github.com/NayaGramPlatform/NovaBuilder`
 - **Google Play অ্যাপের নাম:** `Nova Builder`
 - **লক্ষ্য Release Package ID:** `org.nayagram.novabuilder`
-- **বর্তমান ভার্সন:** `5.4.16 NB` (`versionCode: 11`)
+- **বর্তমান ভার্সন:** `5.4.17 NB` (`versionCode: 12`)
 - **সমর্থিত Android SDK:** `minSdk 24` – `targetSdk 37`
 
 ```text
@@ -73,7 +73,7 @@ Nova Builder হলো NayaGramPlatform-এর একটি mobile-first Android
 
 ## ভার্সন নিয়ন্ত্রণ
 
-Nova Builder-এর নিজস্ব অ্যাপের ভার্সন `gradle.properties`-এ কেন্দ্রীয়ভাবে রাখা হয়েছে: `NOVA_VERSION_NAME=5.4.16 NB` এবং `NOVA_VERSION_CODE=11`। Android অ্যাপ মডিউল ও Signed Release workflow একই জায়গা থেকে এই মান নেয়। Nova Builder দিয়ে তৈরি ব্যবহারকারীর অ্যাপের `versionName` ও `versionCode` আলাদা—সেগুলো App Configuration থেকে নির্ধারিত হয়।
+Nova Builder-এর নিজস্ব অ্যাপের ভার্সন `gradle.properties`-এ কেন্দ্রীয়ভাবে রাখা হয়েছে: `NOVA_VERSION_NAME=5.4.17 NB` এবং `NOVA_VERSION_CODE=12`। Android অ্যাপ মডিউল ও Signed Release workflow একই জায়গা থেকে এই মান নেয়। Nova Builder দিয়ে তৈরি ব্যবহারকারীর অ্যাপের `versionName` ও `versionCode` আলাদা—সেগুলো App Configuration থেকে নির্ধারিত হয়।
 
 ## Release Diagnostics\n\nSigned Release workflow এখন AAB-এর ভেতরে Native Debug Symbols আছে কি না পরীক্ষা করে, আগে থেকেই stripped থাকা dependency-এর তথ্যসহ একটি রিপোর্ট তৈরি করে এবং রিপোর্টটি GitHub Release ও Actions Artifacts-এ সংরক্ষণ করে। Android Gradle Plugin `native-debug-symbols.zip` তৈরি করলে সেটিও Release-এ যুক্ত হয়। কোনো তৃতীয় পক্ষের লাইব্রেরি upstream-এ stripped হয়ে গেলে তার মূল Debug Symbols এই প্রজেক্ট থেকে পুনরুদ্ধার করা সম্ভব নয়।\n\n## Google Play রিলিজ (Signed AAB) তৈরি করার ধাপ
 
