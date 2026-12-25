@@ -3,9 +3,9 @@ name: Build Nova Builder Android App
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master, NBMastert ]
+    branches: [ main, master, NBMasterT ]
   pull_request:
-    branches: [ main, master, NBMastert ]
+    branches: [ main, master, NBMasterT ]
 
 permissions:
   contents: read
