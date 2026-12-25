@@ -121,7 +121,7 @@ class BiometricAppLock(private val activity: FragmentActivity) {
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setKeySize(256)
             .setUserAuthenticationRequired(true)
-            .setInvalidatedByBiometricEnrollment(true)
+            .setInvalidatedByBiometricEnrollment(false)
 
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
             builder.setUserAuthenticationParameters(
