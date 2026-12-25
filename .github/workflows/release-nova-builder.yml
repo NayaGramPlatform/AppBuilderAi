@@ -60,10 +60,10 @@ jobs:
             exit 1
           fi
 
-          VERSION_NAME="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts | head -n 1)"
-          VERSION_CODE="$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' app/build.gradle.kts | head -n 1)"
+          VERSION_NAME="$(sed -nE 's/^NOVA_VERSION_NAME=(.*)$/\1/p' gradle.properties | head -n 1)"
+          VERSION_CODE="$(sed -nE 's/^NOVA_VERSION_CODE=([0-9]+)$/\1/p' gradle.properties | head -n 1)"
           if [ -z "$VERSION_NAME" ] || [ -z "$VERSION_CODE" ]; then
-            echo "::error::Could not parse versionName/versionCode from app/build.gradle.kts"
+            echo "::error::Could not parse NOVA_VERSION_NAME/NOVA_VERSION_CODE from gradle.properties"
             exit 1
           fi
 
