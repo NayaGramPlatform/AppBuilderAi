@@ -78,6 +78,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -240,6 +242,10 @@ private fun NGStudioShell(currentUserId: String) {
     var soundEnabled by remember(context) {
         mutableStateOf(soundPreferences.getBoolean("sound_effects_enabled", true))
     }
+    var hapticsEnabled by remember(context) {
+        mutableStateOf(soundPreferences.getBoolean("haptic_feedback_enabled", true))
+    }
+    val hapticFeedback = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
@@ -313,12 +319,18 @@ private fun NGStudioShell(currentUserId: String) {
     if (showSettingsDialog) {
         SettingsCenterDialog(
             soundEnabled = soundEnabled,
+            hapticsEnabled = hapticsEnabled,
             isDarkTheme = isDark,
             versionName = BuildConfig.VERSION_NAME,
             onSoundChange = { enabled ->
                 soundEnabled = enabled
                 soundPreferences.edit().putBoolean("sound_effects_enabled", enabled).apply()
                 if (enabled) SoundEffects.success(context)
+            },
+            onHapticsChange = { enabled ->
+                hapticsEnabled = enabled
+                soundPreferences.edit().putBoolean("haptic_feedback_enabled", enabled).apply()
+                if (enabled) hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
             },
             onThemeChange = { viewModel.toggleDarkTheme(isDark) },
             onDismiss = { showSettingsDialog = false }
@@ -438,7 +450,10 @@ private fun NGStudioShell(currentUserId: String) {
                             },
                             actions = {
                                 IconButton(
-                                    onClick = { showSettingsDialog = true },
+                                    onClick = {
+                                        if (hapticsEnabled) hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        showSettingsDialog = true
+                                    },
                                     modifier = Modifier.testTag("settings_center_button")
                                 ) {
                                     Icon(Icons.Rounded.Settings, contentDescription = "Open settings", tint = MaterialTheme.colorScheme.onSurface)
@@ -474,7 +489,11 @@ private fun NGStudioShell(currentUserId: String) {
                                     val selected = currentTab == item.destination
                                     NavigationBarItem(
                                         selected = selected,
-                                        onClick = { if (soundEnabled) SoundEffects.click(context); viewModel.selectTab(item.destination) },
+                                        onClick = {
+                                            if (hapticsEnabled) hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            if (soundEnabled) SoundEffects.click(context)
+                                            viewModel.selectTab(item.destination)
+                                        },
                                         colors = NavigationBarItemDefaults.colors(
                                             selectedIconColor = MaterialTheme.colorScheme.primary,
                                             selectedTextColor = MaterialTheme.colorScheme.primary,
