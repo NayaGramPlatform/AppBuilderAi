@@ -20,7 +20,7 @@ Nova Builder is a mobile-first Android app creation workspace by NayaGramPlatfor
 
 Read the [full project overview](ABOUT.md), review the [Privacy Policy](PRIVACY_POLICY.md), or visit the [GitHub repository](https://github.com/NayaGramPlatform/NovaBuilder).
 
-## Architecture Overview (Phase 04 & Release 05 — `v5.4.15 NB`)
+## Architecture Overview (Phase 04 & Release 05 — `v5.4.16 NB`)
 
 Official repository: `https://github.com/NayaGramPlatform/NovaBuilder`
 
@@ -78,12 +78,12 @@ See [`backend-build-service/.env.example`](backend-build-service/.env.example):
 
 ## Host App Versioning
 
-The Nova Builder host app uses `gradle.properties` as the single source of truth: `NOVA_VERSION_NAME=5.4.15 NB` and `NOVA_VERSION_CODE=10`. The Android app module and signed-release workflow read these values from that file. Generated apps keep their own per-project `versionName` and `versionCode` from App Configuration; they are intentionally independent of Nova Builder's host-app version.
+The Nova Builder host app uses `gradle.properties` as the single source of truth: `NOVA_VERSION_NAME=5.4.16 NB` and `NOVA_VERSION_CODE=11`. The Android app module and signed-release workflow read these values from that file. Generated apps keep their own per-project `versionName` and `versionCode` from App Configuration; they are intentionally independent of Nova Builder's host-app version.
 
 ## Important Note on Platform Package ID (`org.nayagram.novabuilder`)
 
 - **Generated user apps:** `ProjectValidator` reserves `org.nayagram.novabuilder` so user-built apps cannot collide with Nova Builder itself.
-- **Nova Builder host app (`v5.4.15 NB`, `versionCode = 9`):** Default preview builds keep the package ID bound to the provisioned Firebase project (`app/google-services.json`) so Google Sign-In and Firestore work out of the box. Production releases use `-PNOVA_APPLICATION_ID=org.nayagram.novabuilder` via `.github/workflows/release-nova-builder.yml` with your registered `GOOGLE_SERVICES_JSON_BASE64` and release keystore secrets.
+- **Nova Builder host app (`v5.4.16 NB`, `versionCode = 11`):** Default preview builds keep the package ID bound to the provisioned Firebase project (`app/google-services.json`) so Google Sign-In and Firestore work out of the box. Production releases use `-PNOVA_APPLICATION_ID=org.nayagram.novabuilder` via `.github/workflows/release-nova-builder.yml` with your registered `GOOGLE_SERVICES_JSON_BASE64` and release keystore secrets.
 
 ---
 
