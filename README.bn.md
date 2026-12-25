@@ -2,9 +2,11 @@
 
 > **ভাষা নির্বাচন:** [English README](README.md) | **বাংলা (বর্তমান)**
 
+**দরকারি লিংক:** [Nova Builder পরিচিতি](ABOUT.md) · [প্রাইভেসি পলিসি](PRIVACY_POLICY.md) · [লাইসেন্স](LICENSE) · [কপিরাইট ও ট্রেডমার্ক](TRADEMARK_AND_COPYRIGHT.md) · [সমস্যা জানান](https://github.com/NayaGramPlatform/NovaBuilder/issues)
+
 [![License: Proprietary - All Rights Reserved](https://img.shields.io/badge/License-All%20Rights%20Reserved-1D4ED8?style=for-the-badge)](LICENSE)
 [![Commercial & Ads: Owner Only](https://img.shields.io/badge/Play%20Store%20%26%20Ads-Owner%20Only-059669?style=for-the-badge)](TRADEMARK_AND_COPYRIGHT.md)
-[![Version](https://img.shields.io/badge/Version-5.4.13%20NB-0062FF?style=for-the-badge)](https://github.com/NayaGramPlatform/NovaBuilder)
+[![Version](https://img.shields.io/badge/Version-5.4.14%20NB-0062FF?style=for-the-badge)](https://github.com/NayaGramPlatform/NovaBuilder)
 
 **Build Your Own Apps** — একটি আধুনিক, নিরাপদ ও মডিউলার Android App Development Platform। এখানে HTML, CSS, JavaScript অথবা Visual Builder ব্যবহার করে Android অ্যাপ ডিজাইন, লাইভ প্রিভিউ, প্রোজেক্ট ম্যানেজমেন্ট, GitHub CI/CD এবং AI কোডিং সহায়তা পাওয়া যায়।
 
@@ -13,6 +15,12 @@
 > - **অন্যদের জন্য অনুমতি বাধ্যতামূলক:** মালিকের **পূর্বলিখিত অনুমতি (Written Permission)** ছাড়া কেউই এই কোড কপি, পুনঃব্যবহার, মডিফাই করে বিতরণ, রি-ব্র্যান্ড, প্লে স্টোরে আপলোড বা বিজ্ঞাপন দিয়ে আয় করতে পারবেন না।
 
 ---
+
+## Nova Builder সম্পর্কে
+
+Nova Builder হলো NayaGramPlatform-এর একটি mobile-first Android app creation workspace। এখানে কোড এডিটর, ভিজ্যুয়াল ডিজাইন, লাইভ প্রিভিউ, প্রোজেক্ট কনফিগারেশন এবং বিল্ড ওয়ার্কফ্লোকে একই জায়গায় আনার লক্ষ্য রাখা হয়েছে। একটি ওয়েব আইডিয়া থেকে সাজানো Android প্রোজেক্ট তৈরির পথ সহজ করা এবং বিল্ডের অবস্থা, সাইনিং নিরাপত্তা ও প্ল্যাটফর্মের সীমাবদ্ধতা পরিষ্কারভাবে জানানোই এর উদ্দেশ্য।
+
+বিস্তারিত জানতে [About পেজ](ABOUT.md), [Privacy Policy](PRIVACY_POLICY.md) এবং [অফিশিয়াল রিপোজিটরি](https://github.com/NayaGramPlatform/NovaBuilder) দেখুন।
 
 ## প্রোজেক্ট পরিচিতি ও আর্কিটেকচার (Phase 04 & Release 05)
 
