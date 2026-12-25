@@ -46,6 +46,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
+import com.example.ui.sound.SoundEffects
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,6 +67,7 @@ import kotlinx.coroutines.launch
 fun AnimatedSplashOverlay(
     onFinished: () -> Unit
 ) {
+    val context = LocalContext.current
     val logoScale = remember { Animatable(0.72f) }
     val logoAlpha = remember { Animatable(0f) }
     val textAlpha = remember { Animatable(0f) }
@@ -92,6 +95,7 @@ fun AnimatedSplashOverlay(
     )
 
     LaunchedEffect(Unit) {
+        SoundEffects.launch(context)
         launch {
             logoAlpha.animateTo(1f, tween(340, easing = FastOutSlowInEasing))
         }
