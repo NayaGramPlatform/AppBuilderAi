@@ -141,6 +141,21 @@ fun BuildCenterScreen(
     ) { uri -> if (uri != null) onImportAppIcon(uri) }
 
     val buildLogs = (buildLogsState as? UiState.Success)?.data.orEmpty()
+    var buildHistoryQuery by remember { mutableStateOf("") }
+    var buildHistoryFilter by remember { mutableStateOf("all") }
+    val filteredBuildLogs = buildLogs.filter { log ->
+        val queryMatches = buildHistoryQuery.isBlank() ||
+            listOf(log.summary, log.status, log.buildType, log.artifactName, log.jobId)
+                .any { it.contains(buildHistoryQuery.trim(), ignoreCase = true) }
+        val statusMatches = when (buildHistoryFilter) {
+            "success" -> log.status.lowercase() in setOf("success", "passed", "completed")
+            "failed" -> log.status.equals("failed", ignoreCase = true)
+            "warning" -> log.status.lowercase() in setOf("warning", "cancelled")
+            "running" -> log.status.lowercase() in setOf("queued", "preparing", "building")
+            else -> true
+        }
+        queryMatches && statusMatches
+    }
     val pkgReservedError = project != null && ProjectValidator.isReservedPackage(project.packageName)
 
     LazyColumn(
@@ -602,10 +617,59 @@ fun BuildCenterScreen(
         item { NovaReleaseInfoCard() }
         item { LicenseOwnershipCard() }
 
-        // Build History
+        // Searchable and filterable build history
         if (buildLogs.isNotEmpty()) {
-            item { Text("Build History", style = MaterialTheme.typography.titleMedium) }
-            items(buildLogs, key = { it.id }) { log ->
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Build History", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "${filteredBuildLogs.size} / ${buildLogs.size}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    OutlinedTextField(
+                        value = buildHistoryQuery,
+                        onValueChange = { buildHistoryQuery = it },
+                        modifier = Modifier.fillMaxWidth().testTag("build_history_search"),
+                        singleLine = true,
+                        label = { Text("Search build logs") },
+                        placeholder = { Text("Summary, status, artifact or job ID") }
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            "all" to "All",
+                            "success" to "Success",
+                            "failed" to "Failed",
+                            "warning" to "Warnings",
+                            "running" to "Active"
+                        ).forEach { (filter, label) ->
+                            FilterChip(
+                                selected = buildHistoryFilter == filter,
+                                onClick = { buildHistoryFilter = filter },
+                                label = { Text(label) },
+                                modifier = Modifier.testTag("build_history_filter_$filter")
+                            )
+                        }
+                    }
+                }
+            }
+            if (filteredBuildLogs.isEmpty()) {
+                item {
+                    Text(
+                        "No build records match this search or filter.",
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+            items(filteredBuildLogs, key = { it.id }) { log ->
                 Card(
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
