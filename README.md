@@ -14,7 +14,8 @@
 
 ## Architecture Overview (Phase 04 & Release 05 — `v5.4.13 NB`)
 
-Official repository: `https://github.com/NayaGramPlatform/NovaBuilder`
+Official repository: `https://github.com/NayaGramPlatform/NovaBuilder`  
+Development branch: `NBMaster` (CI and release workflows listen to this branch).
 
 ```text
 ├── backend-build-service/   # Isolated Node.js APK/AAB build API, FIFO queue, worker, Dockerfile & tests
