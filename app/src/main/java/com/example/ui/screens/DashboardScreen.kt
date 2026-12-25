@@ -703,7 +703,7 @@ fun DashboardScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        text = if (projectQuery.isNotBlank()) "No projects match "$projectQuery"." else "No ${selectedFilter.label.lowercase()} projects yet.",
+                                        text = if (projectQuery.isNotBlank()) "No projects match \"$projectQuery\"." else "No ${selectedFilter.label.lowercase()} projects yet.",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.weight(1f)
