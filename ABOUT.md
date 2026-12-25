@@ -24,11 +24,11 @@ Nova Builder is a mobile-first Android app creation workspace developed by **Nay
 
 ## Current host app version
 
-- Version name: `5.4.14 NB`
-- Version code: `9`
+- Version name: `5.4.15 NB`
+- Version code: `10`
 - Source of truth: `gradle.properties`
 
-## Official links
+- Native release diagnostics: the signed-release workflow checks AAB symbol metadata and retains a report plus any generated native-symbols archive.\n\n## Official links
 
 - [GitHub Repository](https://github.com/NayaGramPlatform/NovaBuilder)
 - [Privacy Policy](PRIVACY_POLICY.md)
