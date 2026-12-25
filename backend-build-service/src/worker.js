@@ -190,10 +190,8 @@ async function executeAndroidBuild({ job, archiveBuffer, signal, updateStatus, a
       ANDROID_SDK_ROOT: toolchain.sdkRoot,
       ANDROID_HOME: toolchain.sdkRoot,
       JAVA_HOME: process.env.JAVA_HOME || "",
-      KEYSTORE_PATH: process.env.KEYSTORE_PATH || "",
-      STORE_PASSWORD: process.env.STORE_PASSWORD || "",
-      KEY_ALIAS: process.env.KEY_ALIAS || "",
-      KEY_PASSWORD: process.env.KEY_PASSWORD || "",
+      // Never expose host-wide signing credentials to untrusted project Gradle scripts.
+      // Per-project signing must be implemented with isolated, short-lived credentials.
     };
 
     const exitCode = await runCommand("gradle", [gradleTask, "--no-daemon", "--stacktrace"], {
