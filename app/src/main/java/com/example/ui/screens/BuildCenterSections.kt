@@ -80,7 +80,7 @@ internal fun GitHubIntegrationCard(
         mutableStateOf(project?.githubRepo?.ifBlank { "NayaGramPlatform/NovaBuilder" } ?: "NayaGramPlatform/NovaBuilder")
     }
     var branchInput by remember(project?.id, project?.githubBranch) {
-        mutableStateOf(project?.githubBranch?.ifBlank { "main" } ?: "main")
+        mutableStateOf(project?.githubBranch?.ifBlank { "NBMasterT" } ?: "NBMasterT")
     }
     var commitMessage by remember { mutableStateOf("Sync Nova Builder project files") }
     var tokenInput by remember { mutableStateOf("") }
