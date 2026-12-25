@@ -111,7 +111,8 @@ fun AnimatedSplashOverlay(
         launch {
             textOffsetY.animateTo(0f, tween(420, easing = FastOutSlowInEasing))
         }
-        delay(1050L)
+        // Keep the branded opening experience close to four seconds overall.
+        delay(3000L)
         exitAlpha.animateTo(0f, tween(320, easing = FastOutSlowInEasing))
         onFinished()
     }
