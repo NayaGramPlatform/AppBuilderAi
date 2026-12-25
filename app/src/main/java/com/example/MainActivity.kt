@@ -1,8 +1,9 @@
 package com.example
 
 import android.os.Bundle
+import android.content.ContextWrapper
 import com.example.ui.sound.SoundEffects
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -87,12 +88,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.model.BuildJobStatus
 import com.example.data.model.UiState
 import com.example.data.repository.ProjectRepository
+import com.example.data.security.BiometricAppLock
 import com.example.firebase.configureAppCheck
 import com.example.firebase.isFirebaseInitialized
 import com.example.ui.auth.AuthScreen
@@ -118,7 +123,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -236,6 +241,13 @@ private fun FirebaseConfigRequiredScreen() {
 @Composable
 private fun NGStudioShell(currentUserId: String) {
     val context = LocalContext.current
+    val fragmentActivity = remember(context) {
+        generateSequence(context) { (it as? ContextWrapper)?.baseContext }
+            .filterIsInstance<FragmentActivity>()
+            .firstOrNull()
+    }
+    val biometricLock = remember(fragmentActivity) { fragmentActivity?.let(::BiometricAppLock) }
+    val lifecycleOwner = LocalLifecycleOwner.current
     val soundPreferences = remember(context) {
         context.getSharedPreferences("nova_builder_preferences", android.content.Context.MODE_PRIVATE)
     }
@@ -245,6 +257,12 @@ private fun NGStudioShell(currentUserId: String) {
     var hapticsEnabled by remember(context) {
         mutableStateOf(soundPreferences.getBoolean("haptic_feedback_enabled", true))
     }
+    var biometricLockEnabled by remember(context) {
+        mutableStateOf(soundPreferences.getBoolean("biometric_app_lock_enabled", false))
+    }
+    var isAppLocked by remember(context) { mutableStateOf(biometricLockEnabled) }
+    var biometricLockMessage by remember { mutableStateOf<String?>(null) }
+    var unlockRetry by remember { mutableStateOf(0) }
     val hapticFeedback = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -325,6 +343,8 @@ private fun NGStudioShell(currentUserId: String) {
             soundEnabled = soundEnabled,
             hapticsEnabled = hapticsEnabled,
             autoSaveEnabled = autoSaveEnabled,
+            biometricLockEnabled = biometricLockEnabled,
+            biometricLockMessage = biometricLockMessage,
             isDarkTheme = isDark,
             versionName = BuildConfig.VERSION_NAME,
             onSoundChange = { enabled ->
@@ -341,9 +361,84 @@ private fun NGStudioShell(currentUserId: String) {
                 viewModel.toggleAutoSave(enabled)
                 soundPreferences.edit().putBoolean("auto_save_enabled", enabled).apply()
             },
+            onBiometricLockChange = { enabled ->
+                val manager = biometricLock
+                if (!enabled) {
+                    manager?.disable()
+                    biometricLockEnabled = false
+                    isAppLocked = false
+                    biometricLockMessage = null
+                    soundPreferences.edit().putBoolean("biometric_app_lock_enabled", false).apply()
+                } else if (manager == null || !manager.canAuthenticate()) {
+                    biometricLockMessage = "এই ডিভাইসে Strong biometric সেটআপ নেই। Android Settings থেকে fingerprint/face lock সেট করে আবার চেষ্টা করুন।"
+                } else {
+                    try {
+                        val setupCipher = manager.createSetupCipher()
+                        manager.authenticate(
+                            cipher = setupCipher,
+                            title = "Enable Nova Builder protection",
+                            subtitle = "Confirm your biometric to secure this app",
+                            onSuccess = { authenticatedCipher ->
+                                runCatching { manager.saveSetup(authenticatedCipher) }
+                                    .onSuccess {
+                                        biometricLockEnabled = true
+                                        isAppLocked = false
+                                        biometricLockMessage = null
+                                        soundPreferences.edit().putBoolean("biometric_app_lock_enabled", true).apply()
+                                    }
+                                    .onFailure { error -> biometricLockMessage = error.localizedMessage ?: "Could not save secure biometric key." }
+                            },
+                            onFailure = { message -> biometricLockMessage = message },
+                            onCancelled = { biometricLockMessage = "Biometric setup cancelled." }
+                        )
+                    } catch (error: Exception) {
+                        biometricLockMessage = error.localizedMessage ?: "Could not initialize Android Keystore."
+                    }
+                }
+            },
             onThemeChange = { viewModel.toggleDarkTheme(isDark) },
             onDismiss = { showSettingsDialog = false }
         )
+    }
+
+    LaunchedEffect(isAppLocked, biometricLockEnabled, unlockRetry) {
+        if (isAppLocked && biometricLockEnabled) {
+            val manager = biometricLock
+            if (manager == null || !manager.isConfigured()) {
+                biometricLockMessage = "Secure lock data is unavailable. Disable and set up biometric protection again."
+            } else {
+                runCatching { manager.createUnlockCipher() }
+                    .onSuccess { cipher ->
+                        manager.authenticate(
+                            cipher = cipher,
+                            title = "Unlock Nova Builder",
+                            subtitle = "Authenticate to continue",
+                            onSuccess = { authenticatedCipher ->
+                                val verified = runCatching { manager.verifyUnlock(authenticatedCipher) }.getOrDefault(false)
+                                if (verified) {
+                                    isAppLocked = false
+                                    biometricLockMessage = null
+                                } else {
+                                    biometricLockMessage = "Biometric verification failed. Please try again."
+                                }
+                            },
+                            onFailure = { message -> biometricLockMessage = message },
+                            onCancelled = { biometricLockMessage = "Authentication is required to open Nova Builder." }
+                        )
+                    }
+                    .onFailure { error -> biometricLockMessage = error.localizedMessage ?: "Secure biometric key is unavailable." }
+            }
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, biometricLockEnabled) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (biometricLockEnabled && (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_STOP)) {
+                isAppLocked = true
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(snackbarMessage) {
@@ -726,6 +821,29 @@ private fun NGStudioShell(currentUserId: String) {
             }
             if (showRoadmapSheet) {
                 RoadmapSheet(onDismiss = { showRoadmapSheet = false })
+            }
+            if (isAppLocked && biometricLockEnabled) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(28.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(54.dp))
+                        Spacer(Modifier.height(18.dp))
+                        Text("Nova Builder is locked", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("Use your enrolled strong biometric to continue.", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+                        if (!biometricLockMessage.isNullOrBlank()) {
+                            Text(biometricLockMessage!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
+                        }
+                        androidx.compose.material3.Button(onClick = { unlockRetry++ }, modifier = Modifier.padding(top = 20.dp)) {
+                            Text("Try again")
+                        }
+                    }
+                }
             }
         }
     }
