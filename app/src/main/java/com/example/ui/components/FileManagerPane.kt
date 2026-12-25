@@ -30,6 +30,8 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.NoteAdd
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
@@ -87,10 +89,25 @@ fun FileManagerPane(
     var showNewFileDialog by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<LocalAsset?>(null) }
     var deleteTarget by remember { mutableStateOf<LocalAsset?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedType by remember { mutableStateOf("all") }
 
-    val filteredAssets = remember(assets, selectedFolder) {
-        if (selectedFolder == "all") assets
-        else assets.filter { it.relativePath.startsWith("$selectedFolder/") }
+    val filteredAssets = remember(assets, selectedFolder, searchQuery, selectedType) {
+        assets.filter { asset ->
+            val inFolder = selectedFolder == "all" || asset.relativePath.startsWith("$selectedFolder/")
+            val query = searchQuery.trim()
+            val matchesQuery = query.isEmpty() ||
+                asset.relativePath.contains(query, ignoreCase = true) ||
+                asset.mimeType.contains(query, ignoreCase = true)
+            val ext = asset.name.substringAfterLast('.', "").lowercase()
+            val matchesType = when (selectedType) {
+                "code" -> ext in TEXT_EDITABLE_EXTS
+                "images" -> asset.mimeType.startsWith("image/")
+                "other" -> ext !in TEXT_EDITABLE_EXTS && !asset.mimeType.startsWith("image/")
+                else -> true
+            }
+            inFolder && matchesQuery && matchesType
+        }.sortedBy { it.relativePath.lowercase() }
     }
 
     Column(
@@ -149,6 +166,53 @@ fun FileManagerPane(
                 modifier = Modifier.testTag("create_file_button")
             ) {
                 Icon(Icons.Rounded.NoteAdd, contentDescription = "Create file", tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it.take(100) },
+            modifier = Modifier.fillMaxWidth().testTag("file_manager_search"),
+            singleLine = true,
+            label = { Text("Search project files") },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { searchQuery = "" }) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                    }
+                }
+            }
+        )
+
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            item {
+                FilterChip(
+                    selected = selectedType == "all",
+                    onClick = { selectedType = "all" },
+                    label = { Text("All types") }
+                )
+            }
+            item {
+                FilterChip(
+                    selected = selectedType == "code",
+                    onClick = { selectedType = "code" },
+                    label = { Text("Code") }
+                )
+            }
+            item {
+                FilterChip(
+                    selected = selectedType == "images",
+                    onClick = { selectedType = "images" },
+                    label = { Text("Images") }
+                )
+            }
+            item {
+                FilterChip(
+                    selected = selectedType == "other",
+                    onClick = { selectedType = "other" },
+                    label = { Text("Other") }
+                )
             }
         }
 
@@ -216,9 +280,16 @@ fun FileManagerPane(
                         modifier = Modifier.size(38.dp)
                     )
                     Spacer(Modifier.height(8.dp))
-                    Text("No files in this folder yet", style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "Upload images, fonts, or create custom .html/.css/.js files above.",
+                        if (searchQuery.isNotBlank() || selectedType != "all")
+                            "No matching files found"
+                        else "No files in this folder yet",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        if (searchQuery.isNotBlank() || selectedType != "all")
+                            "Try another search term or switch the file type filter."
+                        else "Upload images, fonts, or create custom .html/.css/.js files above.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
