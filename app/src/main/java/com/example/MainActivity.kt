@@ -310,6 +310,10 @@ private fun NGStudioShell(currentUserId: String) {
     var showRoadmapSheet by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
 
+    LaunchedEffect(viewModel) {
+        viewModel.toggleAutoSave(soundPreferences.getBoolean("auto_save_enabled", true))
+    }
+
     LaunchedEffect(projectsState) {
         if (projectsState is UiState.Success) {
             viewModel.syncDraftIfNone((projectsState as UiState.Success).data)
@@ -320,6 +324,7 @@ private fun NGStudioShell(currentUserId: String) {
         SettingsCenterDialog(
             soundEnabled = soundEnabled,
             hapticsEnabled = hapticsEnabled,
+            autoSaveEnabled = autoSaveEnabled,
             isDarkTheme = isDark,
             versionName = BuildConfig.VERSION_NAME,
             onSoundChange = { enabled ->
@@ -331,6 +336,10 @@ private fun NGStudioShell(currentUserId: String) {
                 hapticsEnabled = enabled
                 soundPreferences.edit().putBoolean("haptic_feedback_enabled", enabled).apply()
                 if (enabled) hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+            },
+            onAutoSaveChange = { enabled ->
+                viewModel.toggleAutoSave(enabled)
+                soundPreferences.edit().putBoolean("auto_save_enabled", enabled).apply()
             },
             onThemeChange = { viewModel.toggleDarkTheme(isDark) },
             onDismiss = { showSettingsDialog = false }
