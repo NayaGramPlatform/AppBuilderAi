@@ -19,7 +19,7 @@
 - **অফিশিয়াল GitHub রিপোজিটরি:** `https://github.com/NayaGramPlatform/NovaBuilder`
 - **Google Play অ্যাপের নাম:** `Nova Builder`
 - **লক্ষ্য Release Package ID:** `org.nayagram.novabuilder`
-- **বর্তমান ভার্সন:** `5.4.13 NB` (`versionCode: 8`)
+- **বর্তমান ভার্সন:** `5.4.14 NB` (`versionCode: 9`)
 - **সমর্থিত Android SDK:** `minSdk 24` – `targetSdk 37`
 
 ```text
@@ -62,6 +62,10 @@
 | **Signed APK ও Play-রেডি AAB বিল্ড** | **CI / বিল্ড সার্ভার প্রয়োজন** | ফোনের ভেতরে বাইনারি কম্পাইল হয় না। `.github/workflows/release-nova-builder.yml` ওয়ার্কফ্লো বা নিজস্ব `backend-build-service/` (Docker + Android SDK + HTTPS) দিয়ে আসল সাইনড APK ও AAB তৈরি হয়। |
 
 ---
+
+## ভার্সন নিয়ন্ত্রণ
+
+Nova Builder-এর নিজস্ব অ্যাপের ভার্সন `gradle.properties`-এ কেন্দ্রীয়ভাবে রাখা হয়েছে: `NOVA_VERSION_NAME=5.4.14 NB` এবং `NOVA_VERSION_CODE=9`। Android অ্যাপ মডিউল ও Signed Release workflow একই জায়গা থেকে এই মান নেয়। Nova Builder দিয়ে তৈরি ব্যবহারকারীর অ্যাপের `versionName` ও `versionCode` আলাদা—সেগুলো App Configuration থেকে নির্ধারিত হয়।
 
 ## Google Play রিলিজ (Signed AAB) তৈরি করার ধাপ
 
