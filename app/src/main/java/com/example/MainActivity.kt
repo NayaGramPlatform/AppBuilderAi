@@ -91,6 +91,7 @@ import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.data.model.BuildJobStatus
 import com.example.data.model.UiState
 import com.example.data.repository.ProjectRepository
 import com.example.firebase.configureAppCheck
@@ -316,6 +317,24 @@ private fun NGStudioShell(currentUserId: String) {
             snackbarHostState.showSnackbar(msg)
             viewModel.consumeSnackbar()
         }
+    }
+
+    // Play one feedback tone only when a running build transitions to a terminal state.
+    var previousBuildState by remember { mutableStateOf<Pair<String, BuildJobStatus>?>(null) }
+    LaunchedEffect(activeBuildJob?.jobId, activeBuildJob?.status, soundEnabled) {
+        val job = activeBuildJob
+        val current = job?.let { it.jobId to it.status }
+        val previous = previousBuildState
+        if (job != null && soundEnabled && previous?.first == job.jobId &&
+            previous.second != job.status
+        ) {
+            when (job.status) {
+                BuildJobStatus.COMPLETED -> SoundEffects.success(context)
+                BuildJobStatus.FAILED, BuildJobStatus.CANCELLED -> SoundEffects.warning(context)
+                else -> Unit
+            }
+        }
+        previousBuildState = current
     }
 
     // Back from secondary tabs returns to Studio dashboard
