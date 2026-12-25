@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.LightMode
@@ -32,10 +33,12 @@ import androidx.compose.ui.unit.dp
 internal fun SettingsCenterDialog(
     soundEnabled: Boolean,
     hapticsEnabled: Boolean,
+    autoSaveEnabled: Boolean,
     isDarkTheme: Boolean,
     versionName: String,
     onSoundChange: (Boolean) -> Unit,
     onHapticsChange: (Boolean) -> Unit,
+    onAutoSaveChange: (Boolean) -> Unit,
     onThemeChange: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -65,6 +68,24 @@ internal fun SettingsCenterDialog(
                             Text("Navigation and build feedback", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(checked = soundEnabled, onCheckedChange = onSoundChange)
+                    }
+                }
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Rounded.Save, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Auto-save", fontWeight = FontWeight.SemiBold)
+                            Text("Automatically save project edits", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = autoSaveEnabled, onCheckedChange = onAutoSaveChange)
                     }
                 }
                 Card(
