@@ -19,8 +19,9 @@ android {
       ?: "com.aistudio.ngappbuilder.vqmtkz"
     minSdk = 24
     targetSdk = 37
-    versionCode = 8
-    versionName = "5.4.13 NB"
+    // Keep host-app version centralized in gradle.properties for CI and release parity.
+    versionCode = providers.gradleProperty("NOVA_VERSION_CODE").map { it.toInt() }.getOrElse(9)
+    versionName = providers.gradleProperty("NOVA_VERSION_NAME").getOrElse("5.4.14 NB")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
