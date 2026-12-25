@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy — Nova Builder</title>
+  <meta name="description" content="Official Privacy Policy for Nova Builder (org.nayagram.novabuilder) by NayaGramPlatform.">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f8fc;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #dbe3f0;
+      --accent: #0062ff;
+      --accent-soft: #e8f1ff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #070f21;
+        --surface: #0f1b33;
+        --text: #e6edf7;
+        --muted: #9fb0cb;
+        --border: #203252;
+        --accent: #4d94ff;
+        --accent-soft: #13284f;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Bengali", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .wrap {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 24px 16px 56px;
+    }
+    header {
+      background: linear-gradient(135deg, #0b1c44, #0046c7);
+      color: #ffffff;
+      border-radius: 20px;
+      padding: 28px 24px;
+      margin-bottom: 20px;
+    }
+    header h1 {
+      margin: 0 0 8px;
+      font-size: 1.75rem;
+      line-height: 1.25;
+    }
+    .meta {
+      font-size: 0.92rem;
+      opacity: 0.92;
+    }
+    .badge {
+      display: inline-block;
+      margin-top: 12px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.16);
+      font-size: 0.82rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 22px;
+      margin-bottom: 14px;
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 1.15rem;
+      color: var(--accent);
+    }
+    p, li { margin: 0 0 8px; color: var(--text); }
+    ul { margin: 0; padding-left: 20px; }
+    a { color: var(--accent); }
+    .note {
+      background: var(--accent-soft);
+      border-left: 4px solid var(--accent);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-top: 8px;
+      font-size: 0.95rem;
+    }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-top: 24px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Nova Builder Privacy Policy</h1>
+      <div class="meta">
+        <strong>Effective date:</strong> 25 December 2026 &nbsp;·&nbsp;
+        <strong>Publisher:</strong> NayaGramPlatform
+      </div>
+      <div class="badge">org.nayagram.novabuilder</div>
+    </header>
+
+    <section>
+      <p>This Privacy Policy explains how <strong>Nova Builder</strong> (&ldquo;the app&rdquo;), published by <strong>NayaGramPlatform</strong>, collects, uses, stores, and protects information when you use the Android app and its optional connected services.</p>
+      <p class="note"><strong>সংক্ষিপ্ত বাংলা সারসংক্ষেপ:</strong> Nova Builder আপনার Google অ্যাকাউন্ট, প্রোজেক্ট ফাইল ও বিল্ড লগ কেবল আপনার নির্বাচিত ফিচারগুলো (Cloud Sync, GitHub Actions, রিমোট বিল্ড এবং AI Assistant) পরিচালনার জন্য ব্যবহার করে। কোনো পাসওয়ার্ড বা সাইনিং কী-স্টোর আপনার অনুমতি ছাড়া শেয়ার করা হয় না।</p>
+    </section>
+
+    <section>
+      <h2>1. Information We May Process</h2>
+      <ul>
+        <li><strong>Account information:</strong> Authentication identifier (UID), display name, email address, and profile photo returned by Google Sign-In via Firebase Authentication.</li>
+        <li><strong>Project information:</strong> Project names, package names, configuration, HTML/CSS/JavaScript source files, assets, and visual builder settings that you create, save, or export.</li>
+        <li><strong>Build information:</strong> Build targets, job status, timestamps, validation diagnostics, and build logs needed to display build history and artifacts.</li>
+        <li><strong>Support messages:</strong> Details you provide when emailing support or opening an issue on GitHub.</li>
+      </ul>
+      <p class="note">Please do not include passwords, private keys, keystore files, or access tokens in issue reports or public project files.</p>
+    </section>
+
+    <section>
+      <h2>2. Third-Party Services &amp; Data Processing</h2>
+      <ul>
+        <li><strong>Firebase Authentication &amp; Cloud Firestore:</strong> Used for account sign-in, isolated per-user project storage, and build history sync.</li>
+        <li><strong>Firebase App Check &amp; AI Logic:</strong> Used to protect backend endpoints and answer coding/error prompts submitted to the AI Assistant.</li>
+        <li><strong>GitHub Integration (optional):</strong> Used only when you explicitly connect a repository or trigger GitHub Actions builds.</li>
+        <li><strong>Configured Remote Build Service (optional):</strong> Used only when you explicitly submit a build job to a build server URL you configure.</li>
+      </ul>
+      <p>These providers process data according to their own privacy policies and terms.</p>
+    </section>
+
+    <section>
+      <h2>3. Signing Credentials &amp; Security</h2>
+      <p>Local signing credentials and access tokens are stored in app-private storage and protected using Android Keystore encryption. Network communication uses HTTPS. While we apply industry-standard protections, no internet-connected service can guarantee 100% absolute security.</p>
+    </section>
+
+    <section>
+      <h2>4. Data Sharing &amp; Disclosure</h2>
+      <p>We do not sell your personal information. Information is shared only with the service providers required to operate features you choose (such as Firebase or GitHub), with repository collaborators if you push to a shared repository, or when required by law.</p>
+    </section>
+
+    <section>
+      <h2>5. Data Retention &amp; Deletion</h2>
+      <p>Your projects and build logs remain stored in your isolated account space until you delete them inside the app or request account deletion. To request deletion of your account data stored by Nova Builder, email <a href="mailto:support.nayagram@gmail.com">support.nayagram@gmail.com</a> with your registered Google account email, or open a request via <a href="https://github.com/NayaGramPlatform/NovaBuilder/issues">Nova Builder GitHub Issues</a>.</p>
+    </section>
+
+    <section>
+      <h2>6. Children&rsquo;s Privacy</h2>
+      <p>Nova Builder is a software development tool and is not directed at children under 13. If you believe a child has provided personal information through our channels, please contact us so we can review and remove it.</p>
+    </section>
+
+    <section>
+      <h2>7. Changes to This Policy</h2>
+      <p>We may update this Privacy Policy as features or connected services evolve. Updates will be published on this page with an updated effective date.</p>
+    </section>
+
+    <section>
+      <h2>8. Contact Us</h2>
+      <ul>
+        <li><strong>Publisher:</strong> NayaGramPlatform</li>
+        <li><strong>Email:</strong> <a href="mailto:support.nayagram@gmail.com">support.nayagram@gmail.com</a></li>
+        <li><strong>Repository:</strong> <a href="https://github.com/NayaGramPlatform/NovaBuilder">github.com/NayaGramPlatform/NovaBuilder</a></li>
+        <li><strong>Security Reports:</strong> <a href="https://github.com/NayaGramPlatform/NovaBuilder/security/advisories/new">GitHub Security Advisories</a></li>
+      </ul>
+    </section>
+
+    <footer>
+      <p><a href="./">← Back to Nova Builder Home</a></p>
+      <p>&copy; 2026 NayaGramPlatform &middot; Nova Builder</p>
+    </footer>
+  </div>
+</body>
+</html>

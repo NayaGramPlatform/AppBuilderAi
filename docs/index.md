@@ -10,7 +10,7 @@ description: Build, preview and package Android apps from HTML, CSS and JavaScri
 
 Nova Builder is a mobile-first Android app development workspace by NayaGramPlatform. Create projects with HTML, CSS and JavaScript, edit code, preview safely, configure Android app details, and prepare Gradle projects for APK/AAB builds through GitHub Actions or a self-hosted build service.
 
-[View the GitHub repository](https://github.com/NayaGramPlatform/NovaBuilder) · [Read the project overview](https://github.com/NayaGramPlatform/NovaBuilder/blob/NBMasterT/ABOUT.md) · [Privacy Policy](https://github.com/NayaGramPlatform/NovaBuilder/blob/NBMasterT/PRIVACY_POLICY.md)
+[View the GitHub repository](https://github.com/NayaGramPlatform/NovaBuilder) · [Read the project overview](https://github.com/NayaGramPlatform/NovaBuilder/blob/NBMasterT/ABOUT.md) · [Privacy Policy](./privacy-policy.html)
 
 ## Workspace features
 
