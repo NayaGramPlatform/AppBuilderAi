@@ -40,14 +40,11 @@ import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.PlayCircle
-import androidx.compose.material.icons.rounded.VolumeOff
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -107,6 +104,7 @@ import com.example.ui.screens.BuildCenterScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.EditorScreen
 import com.example.ui.screens.PreviewScreen
+import com.example.ui.screens.SettingsCenterDialog
 import com.example.ui.theme.CyanBright
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.NGAppBuilderTheme
@@ -304,11 +302,27 @@ private fun NGStudioShell(currentUserId: String) {
     var showTemplatesSheet by remember { mutableStateOf(false) }
     var showSnippetsInitially by remember { mutableStateOf(false) }
     var showRoadmapSheet by remember { mutableStateOf(false) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(projectsState) {
         if (projectsState is UiState.Success) {
             viewModel.syncDraftIfNone((projectsState as UiState.Success).data)
         }
+    }
+
+    if (showSettingsDialog) {
+        SettingsCenterDialog(
+            soundEnabled = soundEnabled,
+            isDarkTheme = isDark,
+            versionName = BuildConfig.VERSION_NAME,
+            onSoundChange = { enabled ->
+                soundEnabled = enabled
+                soundPreferences.edit().putBoolean("sound_effects_enabled", enabled).apply()
+                if (enabled) SoundEffects.success(context)
+            },
+            onThemeChange = { viewModel.toggleDarkTheme(isDark) },
+            onDismiss = { showSettingsDialog = false }
+        )
     }
 
     LaunchedEffect(snackbarMessage) {
@@ -424,43 +438,18 @@ private fun NGStudioShell(currentUserId: String) {
                             },
                             actions = {
                                 IconButton(
-                                    onClick = {
-                                        soundEnabled = !soundEnabled
-                                        soundPreferences.edit().putBoolean("sound_effects_enabled", soundEnabled).apply()
-                                        if (soundEnabled) SoundEffects.success(context)
-                                    },
-                                    modifier = Modifier.testTag("sound_effects_toggle")
+                                    onClick = { showSettingsDialog = true },
+                                    modifier = Modifier.testTag("settings_center_button")
                                 ) {
-                                    Icon(
-                                        if (soundEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
-                                        contentDescription = if (soundEnabled) "Mute sound effects" else "Enable sound effects",
-                                        tint = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { viewModel.toggleDarkTheme(isDark) },
-                                    modifier = Modifier.testTag("theme_toggle_button")
-                                ) {
-                                    Icon(
-                                        if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                                        contentDescription = "Toggle theme",
-                                        tint = MaterialTheme.colorScheme.onSurface
-                                    )
+                                    Icon(Icons.Rounded.Settings, contentDescription = "Open settings", tint = MaterialTheme.colorScheme.onSurface)
                                 }
                                 IconButton(
                                     onClick = {
-                                        performSignOut(
-                                            credentialManager = credentialManager,
-                                            scope = scope
-                                        )
+                                        performSignOut(credentialManager = credentialManager, scope = scope)
                                     },
                                     modifier = Modifier.testTag("sign_out_button")
                                 ) {
-                                    Icon(
-                                        Icons.Rounded.Logout,
-                                        contentDescription = "Sign out",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    Icon(Icons.Rounded.Logout, contentDescription = "Sign out", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         )
