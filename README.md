@@ -2,15 +2,23 @@
 
 > **Language:** **English (Current)** | [বাংলা README](README.bn.md)
 
+**Explore:** [About Nova Builder](ABOUT.md) · [Privacy Policy](PRIVACY_POLICY.md) · [License](LICENSE) · [Copyright & Trademark](TRADEMARK_AND_COPYRIGHT.md) · [Report an Issue](https://github.com/NayaGramPlatform/NovaBuilder/issues)
+
 [![License: Proprietary - All Rights Reserved](https://img.shields.io/badge/License-All%20Rights%20Reserved-1D4ED8?style=for-the-badge)](LICENSE)
 [![Commercial & Ads: Owner Only](https://img.shields.io/badge/Play%20Store%20%26%20Ads-Owner%20Only-059669?style=for-the-badge)](TRADEMARK_AND_COPYRIGHT.md)
-[![Version](https://img.shields.io/badge/Version-5.4.13%20NB-0062FF?style=for-the-badge)](https://github.com/NayaGramPlatform/NovaBuilder)
+[![Version](https://img.shields.io/badge/Version-5.4.14%20NB-0062FF?style=for-the-badge)](https://github.com/NayaGramPlatform/NovaBuilder)
 
 **Build Your Own Apps** — A modular, extensible Android App Development Platform taking creators from HTML/CSS/JS ideas or visual blocks to real, buildable Android Gradle projects with live sandboxed preview, isolated remote build service architecture, secure signing vault, GitHub CI/CD integration, and an AI-powered Smart Error Assistant.
 
 > **License Notice (Not Legal Advice):** Nova Builder uses a **Proprietary Source-Available Custom License** ([`LICENSE`](LICENSE) & [`TRADEMARK_AND_COPYRIGHT.md`](TRADEMARK_AND_COPYRIGHT.md)). It is **not** an OSI-approved Open Source license. The Owner retains full rights to publish on Google Play and run ads (including AdMob). Any third-party copying, redistribution, Play Store publishing, rebranding, or monetization requires **prior written permission** from the Owner.
 
 ---
+
+## About Nova Builder
+
+Nova Builder is a mobile-first Android app creation workspace by NayaGramPlatform. It brings code editing, visual composition, live preview, project configuration, and build workflows into one place. The goal is to make the path from a web idea to a structured Android project clearer and more approachable—while keeping build status, signing boundaries, and platform limitations transparent.
+
+Read the [full project overview](ABOUT.md), review the [Privacy Policy](PRIVACY_POLICY.md), or visit the [GitHub repository](https://github.com/NayaGramPlatform/NovaBuilder).
 
 ## Architecture Overview (Phase 04 & Release 05 — `v5.4.14 NB`)
 
