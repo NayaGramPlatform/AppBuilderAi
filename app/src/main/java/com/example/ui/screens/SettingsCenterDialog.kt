@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.VolumeOff
@@ -34,11 +35,14 @@ internal fun SettingsCenterDialog(
     soundEnabled: Boolean,
     hapticsEnabled: Boolean,
     autoSaveEnabled: Boolean,
+    biometricLockEnabled: Boolean,
+    biometricLockMessage: String?,
     isDarkTheme: Boolean,
     versionName: String,
     onSoundChange: (Boolean) -> Unit,
     onHapticsChange: (Boolean) -> Unit,
     onAutoSaveChange: (Boolean) -> Unit,
+    onBiometricLockChange: (Boolean) -> Unit,
     onThemeChange: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -116,6 +120,27 @@ internal fun SettingsCenterDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Biometric app lock", fontWeight = FontWeight.SemiBold)
+                            Text("Require strong fingerprint or face authentication when reopening", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = biometricLockEnabled, onCheckedChange = onBiometricLockChange)
+                    }
+                }
+                if (!biometricLockMessage.isNullOrBlank()) {
+                    Text(biometricLockMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         Icon(if (isDarkTheme) Icons.Rounded.DarkMode else Icons.Rounded.LightMode, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Appearance", fontWeight = FontWeight.SemiBold)
@@ -143,7 +168,7 @@ internal fun SettingsCenterDialog(
                     }
                 }
                 Text(
-                    "App lock and biometric protection are not enabled yet. Haptic feedback is optional and can be disabled at any time.",
+                    "Biometric protection uses Android BiometricPrompt and an authentication-bound AES key in Android Keystore. Strong biometrics must be enrolled on this device.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
