@@ -17,6 +17,7 @@
 ## প্রোজেক্ট পরিচিতি ও আর্কিটেকচার (Phase 04 & Release 05)
 
 - **অফিশিয়াল GitHub রিপোজিটরি:** `https://github.com/NayaGramPlatform/NovaBuilder`
+- **ডেভেলপমেন্ট ব্রাঞ্চ:** `NBMaster` (CI ও Release workflow এই ব্রাঞ্চেও কাজ করবে)।
 - **Google Play অ্যাপের নাম:** `Nova Builder`
 - **লক্ষ্য Release Package ID:** `org.nayagram.novabuilder`
 - **বর্তমান ভার্সন:** `5.4.13 NB` (`versionCode: 8`)
