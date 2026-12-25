@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Widgets
@@ -391,6 +392,15 @@ fun EditorScreen(
                         }
                     }
                     item {
+                        ToolbarIconBtn(
+                            Icons.Rounded.SelectAll,
+                            "Select all code",
+                            testTag = "editor_select_all_button"
+                        ) {
+                            tfv = tfv.copy(selection = TextRange(0, tfv.text.length))
+                        }
+                    }
+                    item {
                         ToolbarIconBtn(Icons.Rounded.ContentCopy, "Copy") {
                             val selected = if (tfv.selection.collapsed) tfv.text
                             else tfv.text.substring(tfv.selection.min, tfv.selection.max)
@@ -399,10 +409,7 @@ fun EditorScreen(
                     }
                     item {
                         ToolbarIconBtn(Icons.Rounded.ContentCut, "Cut") {
-                            if (tfv.selection.collapsed) {
-                                clipboard.setText(AnnotatedString(tfv.text))
-                                applyTextUpdate("", 0)
-                            } else {
+                            if (!tfv.selection.collapsed) {
                                 val min = tfv.selection.min
                                 val max = tfv.selection.max
                                 clipboard.setText(AnnotatedString(tfv.text.substring(min, max)))
