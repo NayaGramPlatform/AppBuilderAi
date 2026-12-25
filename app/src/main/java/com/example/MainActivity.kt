@@ -325,8 +325,8 @@ private fun NGStudioShell(currentUserId: String) {
         val job = activeBuildJob
         val current = job?.let { it.jobId to it.status }
         val previous = previousBuildState
-        if (job != null && soundEnabled && previous?.first == job.jobId &&
-            previous.second != job.status
+        if (job != null && soundEnabled && previous != null &&
+            previous.first == job.jobId && previous.second != job.status
         ) {
             when (job.status) {
                 BuildJobStatus.COMPLETED -> SoundEffects.success(context)
