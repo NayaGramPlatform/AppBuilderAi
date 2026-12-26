@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.net.Uri
+import com.example.data.security.BiometricAppLock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -220,6 +221,7 @@ fun BuildCenterScreen(
                             Button(
                                 onClick = {
                                     val slug = project.name.lowercase().replace(Regex("[^a-z0-9]+"), "_").ifBlank { "nova_app" }
+                                    BiometricAppLock.suppressLockTemporarily()
                                     zipExporter.launch("${slug}_android.zip")
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = EmeraldBright),
@@ -242,7 +244,10 @@ fun BuildCenterScreen(
                             }
                         }
                         OutlinedButton(
-                            onClick = { zipImporter.launch(arrayOf("application/zip", "application/octet-stream")) },
+                            onClick = {
+                                BiometricAppLock.suppressLockTemporarily()
+                                zipImporter.launch(arrayOf("application/zip", "application/octet-stream"))
+                            },
                             modifier = Modifier.weight(1f).height(48.dp).testTag("import_zip_button")
                         ) {
                             Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -331,7 +336,10 @@ fun BuildCenterScreen(
                         }
 
                         OutlinedButton(
-                            onClick = { iconPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            onClick = {
+                                BiometricAppLock.suppressLockTemporarily()
+                                iconPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            },
                             modifier = Modifier.fillMaxWidth().height(48.dp).testTag("pick_app_icon_button")
                         ) {
                             Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(18.dp))

@@ -45,14 +45,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
-import com.example.ui.sound.SoundEffects
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.R
+import com.example.ui.sound.SoundEffects
 import com.example.ui.theme.CyanBright
 import com.example.ui.theme.EmeraldBright
 import com.example.ui.theme.JetBrainsMonoFamily
@@ -61,17 +61,17 @@ import kotlinx.coroutines.launch
 
 /**
  * Branded animated launch screen showcasing the official Nova Builder logo
- * with orbital cyan/emerald sweep, spring emblem entrance, and smooth exit fade.
+ * with orbital cyan/emerald sweep, snappy entrance, and smooth exit fade.
  */
 @Composable
 fun AnimatedSplashOverlay(
     onFinished: () -> Unit
 ) {
     val context = LocalContext.current
-    val logoScale = remember { Animatable(0.72f) }
-    val logoAlpha = remember { Animatable(0f) }
+    val logoScale = remember { Animatable(0.86f) }
+    val logoAlpha = remember { Animatable(0.92f) }
     val textAlpha = remember { Animatable(0f) }
-    val textOffsetY = remember { Animatable(24f) }
+    val textOffsetY = remember { Animatable(18f) }
     val exitAlpha = remember { Animatable(1f) }
 
     val infiniteTransition = rememberInfiniteTransition(label = "splash_orbit")
@@ -79,16 +79,16 @@ fun AnimatedSplashOverlay(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = LinearEasing),
+            animation = tween(durationMillis = 1900, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "orbit_angle"
     )
     val glowPulse by infiniteTransition.animateFloat(
-        initialValue = 0.85f,
+        initialValue = 0.88f,
         targetValue = 1.12f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "glow_pulse"
@@ -97,27 +97,26 @@ fun AnimatedSplashOverlay(
     LaunchedEffect(Unit) {
         SoundEffects.launch(context)
         launch {
-            logoAlpha.animateTo(1f, tween(340, easing = FastOutSlowInEasing))
+            logoAlpha.animateTo(1f, tween(220, easing = FastOutSlowInEasing))
         }
         launch {
             logoScale.animateTo(
                 targetValue = 1f,
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessLow
+                    stiffness = Spring.StiffnessMediumLow
                 )
             )
         }
-        delay(220L)
+        delay(60L)
         launch {
-            textAlpha.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+            textAlpha.animateTo(1f, tween(280, easing = FastOutSlowInEasing))
         }
         launch {
-            textOffsetY.animateTo(0f, tween(420, easing = FastOutSlowInEasing))
+            textOffsetY.animateTo(0f, tween(280, easing = FastOutSlowInEasing))
         }
-        // Keep the branded opening experience close to four seconds overall.
-        delay(3000L)
-        exitAlpha.animateTo(0f, tween(320, easing = FastOutSlowInEasing))
+        delay(1150L)
+        exitAlpha.animateTo(0f, tween(280, easing = FastOutSlowInEasing))
         onFinished()
     }
 
@@ -125,6 +124,7 @@ fun AnimatedSplashOverlay(
         modifier = Modifier
             .fillMaxSize()
             .alpha(exitAlpha.value)
+            .background(Color(0xFF060E21))
             .background(
                 Brush.radialGradient(
                     colors = listOf(

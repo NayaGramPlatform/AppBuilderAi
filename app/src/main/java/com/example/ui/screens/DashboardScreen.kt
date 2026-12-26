@@ -268,7 +268,7 @@ fun DashboardScreen(
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = JetBrainsMonoFamily,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 10.sp
+                                            fontSize = 11.5.sp
                                         ),
                                         color = EmeraldBright,
                                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -289,8 +289,8 @@ fun DashboardScreen(
                             Text(
                                 text = "Code or design visually, preview on a realistic phone frame, and export Play-ready Android projects.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.85f),
-                                lineHeight = 18.sp
+                                color = Color.White.copy(alpha = 0.88f),
+                                lineHeight = 19.sp
                             )
                         }
 
@@ -1201,8 +1201,8 @@ private fun TemplatePreviewCard(
                 Text(
                     template.category.uppercase(),
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.sp,
-                        letterSpacing = 0.6.sp,
+                        fontSize = 11.5.sp,
+                        letterSpacing = 0.5.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     color = MaterialTheme.colorScheme.primary,
@@ -1221,7 +1221,7 @@ private fun TemplatePreviewCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    lineHeight = 16.sp
+                    lineHeight = 18.sp
                 )
             }
         }

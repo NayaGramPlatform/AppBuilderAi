@@ -1,6 +1,7 @@
 package com.example
 
 import android.os.Bundle
+import android.os.SystemClock
 import android.content.ContextWrapper
 import com.example.ui.sound.SoundEffects
 import androidx.fragment.app.FragmentActivity
@@ -42,6 +43,8 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -76,6 +79,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -134,8 +138,12 @@ class MainActivity : FragmentActivity() {
         setContent {
             var showSplash by remember { mutableStateOf(true) }
             NGAppBuilderTheme {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    AppRoot()
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0xFF060E21))
+                ) {
+                    AppRoot(isSplashVisible = showSplash)
                     if (showSplash) {
                         AnimatedSplashOverlay(onFinished = { showSplash = false })
                     }
@@ -146,7 +154,7 @@ class MainActivity : FragmentActivity() {
 }
 
 @Composable
-private fun AppRoot() {
+private fun AppRoot(isSplashVisible: Boolean) {
     val context = LocalContext.current
     val firebaseReady = remember(context) { isFirebaseInitialized(context) }
 
@@ -183,7 +191,8 @@ private fun AppRoot() {
                     currentUserId = uid,
                     userDisplayName = activeUser?.displayName,
                     userEmail = activeUser?.email,
-                    userPhotoUrl = activeUser?.photoUrl?.toString()
+                    userPhotoUrl = activeUser?.photoUrl?.toString(),
+                    isSplashVisible = isSplashVisible
                 )
             }
         }
@@ -258,7 +267,8 @@ private fun NGStudioShell(
     currentUserId: String,
     userDisplayName: String? = null,
     userEmail: String? = null,
-    userPhotoUrl: String? = null
+    userPhotoUrl: String? = null,
+    isSplashVisible: Boolean = false
 ) {
     val context = LocalContext.current
     val fragmentActivity = remember(context) {
@@ -281,6 +291,7 @@ private fun NGStudioShell(
         mutableStateOf(soundPreferences.getBoolean("biometric_app_lock_enabled", false))
     }
     var isAppLocked by remember(context) { mutableStateOf(biometricLockEnabled) }
+    var lastBackgroundAtMs by remember { mutableStateOf(0L) }
     var biometricLockMessage by remember { mutableStateOf<String?>(null) }
     var unlockRetry by remember { mutableStateOf(0) }
     val hapticFeedback = LocalHapticFeedback.current
@@ -421,8 +432,8 @@ private fun NGStudioShell(
         )
     }
 
-    LaunchedEffect(isAppLocked, biometricLockEnabled, unlockRetry) {
-        if (isAppLocked && biometricLockEnabled) {
+    LaunchedEffect(isAppLocked, biometricLockEnabled, unlockRetry, isSplashVisible) {
+        if (isAppLocked && biometricLockEnabled && !isSplashVisible) {
             val manager = biometricLock
             if (manager == null || !manager.isConfigured()) {
                 biometricLockMessage = "Secure lock data is unavailable. Disable and set up biometric protection again."
@@ -453,8 +464,28 @@ private fun NGStudioShell(
 
     DisposableEffect(lifecycleOwner, biometricLockEnabled) {
         val observer = LifecycleEventObserver { _, event ->
-            if (biometricLockEnabled && (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_STOP)) {
-                isAppLocked = true
+            if (!biometricLockEnabled) {
+                lastBackgroundAtMs = 0L
+                return@LifecycleEventObserver
+            }
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    lastBackgroundAtMs = SystemClock.elapsedRealtime()
+                }
+                Lifecycle.Event.ON_START -> {
+                    val suppressed = BiometricAppLock.isLockSuppressed()
+                    BiometricAppLock.clearLockSuppression()
+                    val elapsedMs = if (lastBackgroundAtMs > 0L) {
+                        SystemClock.elapsedRealtime() - lastBackgroundAtMs
+                    } else {
+                        0L
+                    }
+                    lastBackgroundAtMs = 0L
+                    if (!suppressed && elapsedMs >= 15_000L) {
+                        isAppLocked = true
+                    }
+                }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -565,7 +596,7 @@ private fun NGStudioShell(
                                             text = "v${BuildConfig.VERSION_NAME}",
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontFamily = JetBrainsMonoFamily,
-                                                fontSize = 10.sp
+                                                fontSize = 11.5.sp
                                             ),
                                             color = MaterialTheme.colorScheme.primary
                                         )
@@ -846,24 +877,119 @@ private fun NGStudioShell(
                 RoadmapSheet(onDismiss = { showRoadmapSheet = false })
             }
             if (isAppLocked && biometricLockEnabled) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    Color(0xFF0E2A6E),
+                                    Color(0xFF071535),
+                                    Color(0xFF040A18)
+                                ),
+                                radius = 1200f
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxSize().padding(28.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 32.dp),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(54.dp))
-                        Spacer(Modifier.height(18.dp))
-                        Text("Nova Builder is locked", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        Text("Use your enrolled strong biometric to continue.", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-                        if (!biometricLockMessage.isNullOrBlank()) {
-                            Text(biometricLockMessage!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
+                        Box(contentAlignment = Alignment.BottomEnd) {
+                            Box(
+                                modifier = Modifier
+                                    .size(104.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White)
+                                    .border(2.5.dp, CyanBright.copy(alpha = 0.78f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.nova_builder_logo),
+                                    contentDescription = "Nova Builder logo",
+                                    modifier = Modifier
+                                        .size(100.dp)
+                                        .clip(CircleShape)
+                                )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = Color(0xFF0062FF),
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .border(2.dp, Color(0xFF071535), CircleShape)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Rounded.Lock,
+                                        contentDescription = "Locked",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
                         }
-                        androidx.compose.material3.Button(onClick = { unlockRetry++ }, modifier = Modifier.padding(top = 20.dp)) {
-                            Text("Try again")
+                        Spacer(Modifier.height(22.dp))
+                        Text(
+                            text = "Nova Builder is Locked",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Verify your fingerprint or face to unlock your workspace.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.80f),
+                            textAlign = TextAlign.Center
+                        )
+                        if (!biometricLockMessage.isNullOrBlank()) {
+                            Spacer(Modifier.height(16.dp))
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xFF4C1414).copy(alpha = 0.85f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                            ) {
+                                Text(
+                                    text = biometricLockMessage!!,
+                                    color = Color(0xFFFFD1D1),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(26.dp))
+                        androidx.compose.material3.Button(
+                            onClick = { unlockRetry++ },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF0062FF),
+                                contentColor = Color.White
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .testTag("biometric_unlock_button")
+                        ) {
+                            Icon(
+                                Icons.Rounded.Fingerprint,
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = "Unlock Nova Builder",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }

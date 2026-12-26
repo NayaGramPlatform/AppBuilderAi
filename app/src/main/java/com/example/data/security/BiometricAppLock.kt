@@ -144,5 +144,17 @@ class BiometricAppLock(private val activity: FragmentActivity) {
         private const val KEY_IV = "encrypted_verifier_iv"
         private const val KEY_CIPHERTEXT = "encrypted_verifier"
         private val VERIFIER = "NOVA_BUILDER_APP_LOCK_V1".toByteArray(Charsets.UTF_8)
+        @Volatile private var suppressLockUntilMs: Long = 0L
+
+        fun suppressLockTemporarily(durationMs: Long = 120_000L) {
+            suppressLockUntilMs = android.os.SystemClock.elapsedRealtime() + durationMs
+        }
+
+        fun isLockSuppressed(): Boolean =
+            android.os.SystemClock.elapsedRealtime() < suppressLockUntilMs
+
+        fun clearLockSuppression() {
+            suppressLockUntilMs = 0L
+        }
     }
 }
