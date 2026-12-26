@@ -281,7 +281,17 @@ object ProjectValidator {
             "<script>\ntry {\n${project.jsCode}\n} catch (err) { console.error(err.message || err); }\n</script>"
         } else ""
 
-        val withCss = replaceTagLiteral(rawHtml, "</head>", "$cssBlock\n</head>", "<!DOCTYPE html><html><head>$cssBlock</head><body>$rawHtml</body></html>")
+        val hasInlineStyle = rawHtml.contains("<style", ignoreCase = true)
+        val withCss = if (hasInlineStyle && rawHtml.contains("<head", ignoreCase = true)) {
+            val headCloseIdx = Regex("<head[^>]*>", RegexOption.IGNORE_CASE).find(rawHtml)?.range?.last
+            if (headCloseIdx != null) {
+                rawHtml.substring(0, headCloseIdx + 1) + "\n$cssBlock\n" + rawHtml.substring(headCloseIdx + 1)
+            } else {
+                replaceTagLiteral(rawHtml, "</head>", "$cssBlock\n</head>", "<!DOCTYPE html><html><head>$cssBlock</head><body>$rawHtml</body></html>")
+            }
+        } else {
+            replaceTagLiteral(rawHtml, "</head>", "$cssBlock\n</head>", "<!DOCTYPE html><html><head>$cssBlock</head><body>$rawHtml</body></html>")
+        }
         return replaceTagLiteral(withCss, "</body>", "$jsBlock\n</body>", "$withCss\n$jsBlock")
     }
 

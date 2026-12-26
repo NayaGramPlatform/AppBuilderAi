@@ -324,6 +324,7 @@ private fun NGStudioShell(
     val validationReport by viewModel.validationReport.collectAsStateWithLifecycle()
     val buildLogsState by viewModel.buildLogsState.collectAsStateWithLifecycle()
     val localAssets by viewModel.localAssets.collectAsStateWithLifecycle()
+    val activeAppIconPath by viewModel.activeAppIconPath.collectAsStateWithLifecycle()
     val projectFolders by viewModel.projectFolders.collectAsStateWithLifecycle()
     val brokenReferences by viewModel.brokenReferences.collectAsStateWithLifecycle()
     val openExtraPath by viewModel.openExtraPath.collectAsStateWithLifecycle()
@@ -835,6 +836,8 @@ private fun NGStudioShell(
                                     onExportZip = viewModel::exportProjectZip,
                                     onImportZip = viewModel::importProjectZip,
                                     onImportAppIcon = viewModel::importAppIcon,
+                                    appIconPath = activeAppIconPath,
+                                    onClearAppIcon = viewModel::clearAppIcon,
                                     onSaveGitHubToken = viewModel::saveGitHubToken,
                                     onClearGitHubToken = viewModel::clearGitHubToken,
                                     onCreateGitHubRepo = viewModel::createGitHubRepo,
@@ -851,7 +854,8 @@ private fun NGStudioShell(
                                     streamState = aiStreamState,
                                     onSendMessage = viewModel::sendAiMessage,
                                     onExplainErrors = viewModel::explainCurrentErrorsWithAi,
-                                    onClearChat = viewModel::clearChat
+                                    onClearChat = viewModel::clearChat,
+                                    onApplyCodeBlock = viewModel::applyAiCodeBlock
                                 )
                             }
                         }

@@ -25,6 +25,77 @@ class LocalAssetManager(private val context: Context) {
         return dir
     }
 
+    private fun projectIconDir(projectId: String): File {
+        val safeProject = projectId.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifBlank { "scratch" }
+        val baseDir = File(context.filesDir, "ng_app_icons").canonicalFile
+        val dir = File(baseDir, safeProject).canonicalFile
+        if (!dir.path.startsWith(baseDir.path + File.separator)) {
+            throw SecurityException("Invalid project icon directory")
+        }
+        if (!dir.exists()) dir.mkdirs()
+        return dir
+    }
+
+    fun getProjectAppIconPath(projectId: String): String? {
+        if (projectId.isBlank()) return null
+        val dir = projectIconDir(projectId)
+        val iconFile = dir.listFiles()
+            ?.firstOrNull { it.isFile && it.name.startsWith("app_icon") && it.length() > 0L }
+        return iconFile?.absolutePath
+    }
+
+    suspend fun saveProjectAppIcon(projectId: String, uri: Uri): Result<File> = withContext(Dispatchers.IO) {
+        try {
+            val dir = projectIconDir(projectId).canonicalFile
+            val rawName = queryDisplayName(uri) ?: "icon.png"
+            val ext = rawName.substringAfterLast('.', "png")
+                .lowercase()
+                .filter { it.isLetterOrDigit() }
+                .takeIf { it in setOf("png", "jpg", "jpeg", "webp") }
+                ?: "png"
+            dir.listFiles()?.filter { it.isFile && it.name.startsWith("app_icon") }?.forEach { it.delete() }
+            val target = File(dir, "app_icon.$ext").canonicalFile
+            if (!target.path.startsWith(dir.path + File.separator)) {
+                return@withContext Result.failure(SecurityException("Unsafe icon path"))
+            }
+            val input = context.contentResolver.openInputStream(uri)
+                ?: return@withContext Result.failure(Exception("Unable to open selected image"))
+            input.use { src ->
+                target.outputStream().use { dst ->
+                    val buffer = ByteArray(8192)
+                    var total = 0L
+                    val maxBytes = 8L * 1024L * 1024L
+                    while (true) {
+                        val read = src.read(buffer)
+                        if (read == -1) break
+                        total += read
+                        if (total > maxBytes) {
+                            target.delete()
+                            return@withContext Result.failure(Exception("Icon exceeds 8 MB limit."))
+                        }
+                        dst.write(buffer, 0, read)
+                    }
+                }
+            }
+            if (target.length() <= 0L) {
+                target.delete()
+                return@withContext Result.failure(Exception("Selected image appears empty."))
+            }
+            Result.success(target)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    fun clearProjectAppIcon(projectId: String) {
+        if (projectId.isBlank()) return
+        runCatching {
+            projectIconDir(projectId).listFiles()
+                ?.filter { it.isFile && it.name.startsWith("app_icon") }
+                ?.forEach { it.delete() }
+        }
+    }
+
     suspend fun listAssets(projectId: String): List<LocalAsset> = withContext(Dispatchers.IO) {
         val dir = projectAssetsDir(projectId)
         dir.listFiles()

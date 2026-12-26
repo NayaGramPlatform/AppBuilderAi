@@ -658,7 +658,7 @@ document.getElementById("resetBtn").addEventListener("click", () => {
 });
             """.trimIndent()
         )
-    ) + TemplateCatalogExtra.phase03Templates
+    ) + TemplateCatalogIslamic.templates + TemplateCatalogExtra.phase03Templates
 
     val snippets: List<UiComponentSnippet> = listOf(
         UiComponentSnippet(

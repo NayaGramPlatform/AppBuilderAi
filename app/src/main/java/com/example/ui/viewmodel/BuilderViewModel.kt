@@ -120,6 +120,9 @@ class BuilderViewModel(
     private val _localAssets = MutableStateFlow<List<LocalAsset>>(emptyList())
     val localAssets: StateFlow<List<LocalAsset>> = _localAssets.asStateFlow()
 
+    private val _activeAppIconPath = MutableStateFlow<String?>(null)
+    val activeAppIconPath: StateFlow<String?> = _activeAppIconPath.asStateFlow()
+
     private val _projectFolders = MutableStateFlow<List<String>>(listOf("assets", "pages", "components", "css", "js"))
     val projectFolders: StateFlow<List<String>> = _projectFolders.asStateFlow()
 
@@ -259,6 +262,7 @@ class BuilderViewModel(
         _consoleEntries.value = emptyList()
         _validationReport.value = ProjectValidator.validate(project)
         _signingSummary.value = signingStore.getSummary(project.id)
+        _activeAppIconPath.value = assetManager.getProjectAppIconPath(project.id)
         loadAssets(project.id)
         if (goToEditor) _currentTab.value = StudioDestination.EDITOR
     }
@@ -631,15 +635,67 @@ class BuilderViewModel(
             return
         }
         viewModelScope.launch {
-            assetManager.importUri(projectId, uri)
-                .onSuccess { asset ->
-                    loadAssets(projectId)
-                    showMessage("App icon asset added: ${asset.relativePath}")
-                }
-                .onFailure { err ->
-                    showMessage(err.localizedMessage ?: "Could not import app icon.")
-                }
+            val savedIcon = assetManager.saveProjectAppIcon(projectId, uri)
+            val assetResult = assetManager.importUri(projectId, uri)
+            savedIcon.onSuccess { iconFile ->
+                _activeAppIconPath.value = iconFile.absolutePath
+                loadAssets(projectId)
+                val assetPath = assetResult.getOrNull()?.relativePath ?: iconFile.name
+                showMessage("App icon saved & preview updated ($assetPath)")
+            }.onFailure { err ->
+                showMessage(err.localizedMessage ?: "Could not save app icon.")
+            }
         }
+    }
+
+    fun clearAppIcon() {
+        val projectId = _activeProjectId.value ?: return
+        assetManager.clearProjectAppIcon(projectId)
+        _activeAppIconPath.value = null
+        showMessage("Custom app icon removed.")
+    }
+
+    fun applyAiCodeBlock(language: String, code: String) {
+        val current = _draftProject.value ?: run {
+            showMessage("Open or create a project first to apply AI code.")
+            return
+        }
+        val cleanLang = language.trim().lowercase()
+        val updated = when (cleanLang) {
+            "html", "htm" -> {
+                val isStandalone = code.contains("<style", ignoreCase = true) &&
+                    code.contains("<script", ignoreCase = true)
+                _editorFileTab.value = EditorFileTab.HTML
+                if (isStandalone) {
+                    current.copy(htmlCode = code, cssCode = "", jsCode = "")
+                } else {
+                    current.copy(htmlCode = code)
+                }
+            }
+            "css" -> {
+                _editorFileTab.value = EditorFileTab.CSS
+                current.copy(cssCode = code)
+            }
+            "js", "javascript" -> {
+                _editorFileTab.value = EditorFileTab.JS
+                current.copy(jsCode = code)
+            }
+            else -> {
+                showMessage("Copy this block manually into the matching file.")
+                return
+            }
+        }
+        _draftProject.value = updated
+        _hasUnsavedChanges.value = true
+        _validationReport.value = ProjectValidator.validate(updated)
+        scheduleAutoSave()
+        _previewReloadKey.value += 1
+        val targetFile = when (cleanLang) {
+            "html", "htm" -> "index.html"
+            "css" -> "styles.css"
+            else -> "app.js"
+        }
+        showMessage("Applied AI code to $targetFile!")
     }
 
     fun saveSigningIdentity(

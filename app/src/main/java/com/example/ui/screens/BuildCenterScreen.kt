@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.Image
@@ -59,9 +61,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import java.io.File
 import com.example.data.remote.BuildServerHealth
 import com.example.data.builder.BuildEngine
 import com.example.data.builder.ProjectValidator
@@ -118,6 +123,8 @@ fun BuildCenterScreen(
     onExportZip: (Uri) -> Unit,
     onImportZip: (Uri) -> Unit,
     onImportAppIcon: (Uri) -> Unit,
+    appIconPath: String? = null,
+    onClearAppIcon: () -> Unit = {},
     onSaveGitHubToken: (String) -> Unit,
     onClearGitHubToken: () -> Unit,
     onCreateGitHubRepo: (String, Boolean) -> Unit,
@@ -335,6 +342,91 @@ fun BuildCenterScreen(
                             )
                         }
 
+                        val iconFile = remember(appIconPath) {
+                            appIconPath?.let(::File)?.takeIf { it.exists() && it.length() > 0L }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            border = BorderStroke(
+                                1.dp,
+                                if (iconFile != null) EmeraldBright.copy(alpha = 0.55f)
+                                else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(56.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (iconFile != null) {
+                                        AsyncImage(
+                                            model = iconFile,
+                                            contentDescription = "Saved app icon preview",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .clip(RoundedCornerShape(14.dp))
+                                        )
+                                    } else {
+                                        Text(
+                                            text = project.iconLabel.ifBlank { "NB" },
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = if (iconFile != null) "App Icon Saved" else "No Custom Icon",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        if (iconFile != null) {
+                                            Icon(
+                                                Icons.Rounded.CheckCircle,
+                                                contentDescription = "Icon saved",
+                                                tint = EmeraldBright,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = if (iconFile != null) iconFile.name else "Pick a square PNG/JPG logo",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
+                                if (iconFile != null) {
+                                    TextButton(
+                                        onClick = onClearAppIcon,
+                                        modifier = Modifier.height(48.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove icon", modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                        }
+
                         OutlinedButton(
                             onClick = {
                                 BiometricAppLock.suppressLockTemporarily()
@@ -344,7 +436,7 @@ fun BuildCenterScreen(
                         ) {
                             Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Upload App Icon", maxLines = 1)
+                            Text(if (iconFile != null) "Change App Icon" else "Upload App Icon", maxLines = 1)
                         }
 
                         OutlinedTextField(
